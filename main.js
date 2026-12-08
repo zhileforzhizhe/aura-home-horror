@@ -1,0 +1,873 @@
+/* ================================================================
+   AuraHome —— 滚动腐败引擎 v2
+   ================================================================ */
+(() => {
+  'use strict';
+
+  const $  = s => document.querySelector(s);
+  const $$ = s => [...document.querySelectorAll(s)];
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp  = (a, b, t) => a + (b - a) * t;
+  const rand  = (a, b) => a + Math.random() * (b - a);
+  const pick  = a => a[Math.floor(Math.random() * a.length)];
+
+  const body = document.body;
+  const docEl = document.documentElement;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- 元素 ---------- */
+  const progress   = $('#progress');
+  const flashEl    = $('#flash');
+  const subliminal = $('#subliminal');
+  const sublSpan   = $('#subliminal span');
+  const soundBtn   = $('#soundToggle');
+  const reticle    = $('#reticle');
+  const whisperLay = $('#whisperLayer');
+  const fakeDialog = $('#fakeDialog');
+  const jumpscare  = $('#jumpscare');
+  const jsFace     = $('#jsFace');
+  const typerEl    = $('#typer');
+  const faceSvg    = $('#face');
+  const hTitle     = $('.h-title');
+
+  /* ---------- 状态 ---------- */
+  let p = 0;                 // 滚动进度 0..1
+  let stage = 0;             // 腐败阶段 0..5
+  let jumped = false;        // jumpscare 是否已触发
+  let dialogShown = false;   // 假客服弹窗是否已出现
+  let camShown = false;      // 假摄像头弹窗是否已出现
+  let freezeShown = false;   // 假死机是否已出现
+  const jsActive = () => jumpscare.classList.contains('active');
+
+  let mx = innerWidth / 2, my = innerHeight * 0.4, hasMouse = false;
+  let rx = mx, ry = my;      // 准星位置
+
+  const STAGE_TH = [0.07, 0.18, 0.34, 0.62, 0.80];
+  const JS_TH = 0.985;
+  const DIALOG_TH = 0.40;
+  const CAM_TH = 0.50;
+  const FREEZE_TH = 0.70;
+  const TERMINAL_TH = 0.86;
+
+  /* ---------- 闪烁字符集 ---------- */
+  const GLITCH_CHARS = '▓▒░#@%&?!ΨЖ蠱𰻝𪚥龘';
+  const SCR = '▓▒░#@%&?!ΩΨ';
+
+  /* ================================================================
+     文本替换（data-alt / data-at）
+     ================================================================ */
+  const swapEls = $$('[data-alt]');
+  swapEls.forEach(el => { el.dataset.orig = el.textContent; });
+
+  function scrambleTo(el, target) {
+    const steps = 10;
+    let i = 0;
+    el.classList.add('swap-flash');
+    const iv = setInterval(() => {
+      i++;
+      let out = '';
+      const prog = i / steps;
+      for (let j = 0; j < target.length; j++) {
+        out += (j < target.length * prog) ? target[j] : pick(SCR);
+      }
+      el.textContent = out;
+      if (i >= steps) {
+        el.textContent = target;
+        clearInterval(iv);
+        setTimeout(() => el.classList.remove('swap-flash'), 500);
+      }
+    }, 28);
+  }
+
+  function applySwaps() {
+    for (const el of swapEls) {
+      if (el.dataset.done) continue;
+      if (p >= +el.dataset.at) {
+        el.dataset.done = '1';
+        scrambleTo(el, el.dataset.alt);
+      }
+    }
+  }
+
+  /* ================================================================
+     字符腐败（data-corrupt）
+     ================================================================ */
+  const corruptEls = $$('[data-corrupt]');
+  corruptEls.forEach(el => {
+    el.dataset.orig = el.textContent;
+    el._th = +(el.dataset.at || 0.3);
+  });
+  let corruptRestored = false;
+
+  function corruptTick() {
+    if (stage < 2) {
+      if (!corruptRestored) {
+        corruptEls.forEach(el => { el.textContent = el.dataset.orig; });
+        corruptRestored = true;
+      }
+      return;
+    }
+    corruptRestored = false;
+    for (const el of corruptEls) {
+      const i = clamp((p - el._th) / 0.4, 0, 1);
+      if (i <= 0) { el.textContent = el.dataset.orig; continue; }
+      if (Math.random() < 0.2 + 0.55 * i) {
+        const s = el.dataset.orig.split('');
+        const n = 1 + Math.round(i * 2);
+        for (let k = 0; k < n; k++) {
+          s[Math.floor(Math.random() * s.length)] = pick(GLITCH_CHARS);
+        }
+        el.textContent = s.join('');
+      }
+    }
+  }
+  setInterval(corruptTick, 140);
+
+  /* ================================================================
+     标题 / favicon
+     ================================================================ */
+  const TITLES = [
+    'AuraHome — 守护，从未如此安心',
+    'AuraHome — 请勿离开',
+    'Au̷r͠aH̸ome — 它看̕到你̸了',
+    '快̸跑̕',
+    '太迟了'
+  ];
+  function setTitle(s) {
+    if (jsActive()) return;
+    document.title = (s >= 1 && s <= 5) ? TITLES[s - 1] : TITLES[0];
+  }
+
+  let favLink = null;
+  function drawFavicon(creepy) {
+    try {
+      if (!favLink) {
+        favLink = document.createElement('link');
+        favLink.rel = 'icon';
+        document.head.appendChild(favLink);
+      }
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d');
+      if (!creepy) {
+        x.fillStyle = '#2563eb';
+        x.fillRect(0, 0, 64, 64);
+        x.fillStyle = '#fff';
+        x.font = '700 40px sans-serif';
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.fillText('守', 32, 35);
+      } else {
+        x.fillStyle = '#000';
+        x.fillRect(0, 0, 64, 64);
+        x.fillStyle = '#4d0000';
+        x.beginPath();
+        x.ellipse(32, 32, 24, 14, 0, 0, Math.PI * 2);
+        x.fill();
+        x.fillStyle = '#000';
+        x.beginPath();
+        x.arc(32, 32, 10, 0, Math.PI * 2);
+        x.fill();
+        x.fillStyle = '#ff1a1a';
+        x.beginPath();
+        x.arc(32, 32, 3.5, 0, Math.PI * 2);
+        x.fill();
+      }
+      favLink.href = c.toDataURL('image/png');
+    } catch (e) { /* 无 canvas 则跳过 */ }
+  }
+
+  /* ================================================================
+     阶段切换
+     ================================================================ */
+  const STAGE_LOGS = [
+    '感谢您的关注。',
+    '您的停留时间已被记录。',
+    '请勿尝试关闭此页面。',
+    '我们知道你在哪。',
+    '太迟了。'
+  ];
+  function setStage(s) {
+    if (s === stage) return;
+    stage = s;
+    body.classList.remove('stage-0', 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5');
+    body.classList.add('stage-' + s);
+    setTitle(s);
+    if (s >= 1) {
+      console.log('%c' + STAGE_LOGS[s - 1], 'color:#8b0000;font-weight:bold');
+    }
+    drawFavicon(s >= 3);
+  }
+
+  /* ================================================================
+     闪光 / 潜意识闪现
+     ================================================================ */
+  function flashScreen(color, ms) {
+    if (reduced) return;
+    flashEl.style.background = color;
+    flashEl.classList.add('go');
+    setTimeout(() => flashEl.classList.remove('go'), ms || 90);
+  }
+
+  const SUBLIMINALS = ['别停', '看后面', '它在你身后', '别眨眼', '醒醒', '它在数'];
+  let nextSublAt = 0;
+  function subliminalFlash(now) {
+    if (reduced || stage < 3) return;
+    if (now < nextSublAt || jsActive()) return;
+    nextSublAt = now + rand(7000, 14000);
+    sublSpan.textContent = pick(SUBLIMINALS);
+    subliminal.classList.add('show');
+    setTimeout(() => subliminal.classList.remove('show'), 95);
+  }
+
+  /* ================================================================
+     低语（视觉 + 可选语音）
+     ================================================================ */
+  const WHISPERS = [
+    '别停', '看后面', '它醒了', '我们看见你了', '睡吧',
+    '别关灯', '快到了', '再滚一下', '你的房间', '它就在门口',
+    '别关闭这个页面', '回来', '你逃不掉的', '它认识你了'
+  ];
+  function spawnWhisper(text) {
+    if (stage < 3 || jsActive()) return;
+    const d = document.createElement('div');
+    d.className = 'whisper';
+    d.textContent = text || pick(WHISPERS);
+    d.style.left = rand(4, 82) + 'vw';
+    d.style.top = rand(8, 88) + 'vh';
+    d.style.fontSize = rand(15, 44) + 'px';
+    d.style.setProperty('--dur', rand(2.6, 5) + 's');
+    whisperLay.appendChild(d);
+    setTimeout(() => d.remove(), 5200);
+  }
+  let nextWhisperAt = 0;
+
+  /* 语音低语（speechSynthesis，可能无声，静默降级） */
+  const SPEECH = ['别回头', '它在看着你', '快跑', '别关灯', '我看见你了', '别停下'];
+  let nextSpeechAt = 0;
+  function speakWhisper(now) {
+    if (stage < 4 || !AudioSys.enabled || now < nextSpeechAt) return;
+    if (!('speechSynthesis' in window)) return;
+    nextSpeechAt = now + rand(18000, 30000);
+    try {
+      const u = new SpeechSynthesisUtterance(pick(SPEECH));
+      u.lang = 'zh-CN';
+      u.pitch = 0.1;
+      u.rate = 0.55;
+      u.volume = 0.5;
+      const zh = speechSynthesis.getVoices().find(v => /zh|中文|Chinese/i.test(v.lang + v.name));
+      if (zh) u.voice = zh;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch (e) { /* 静默 */ }
+  }
+
+  /* ================================================================
+     RGB 故障爆发
+     ================================================================ */
+  const rgbEls = $$('.rgb-text');
+  let nextGlitchAt = 0;
+  function glitchBurst(now) {
+    if (stage < 3 || now < nextGlitchAt) return;
+    nextGlitchAt = now + rand(1100, 2600);
+    const el = pick(rgbEls);
+    if (!el) return;
+    el.classList.add('glitch-on');
+    setTimeout(() => el.classList.remove('glitch-on'), 270);
+  }
+
+  /* ================================================================
+     瞳孔追踪
+     ================================================================ */
+  const devicePupil = $('#devicePupil');
+  const pupils = $$('.face .pupil');
+  function trackEyes(t) {
+    if (devicePupil) {
+      const r = devicePupil.getBoundingClientRect();
+      if (r.width > 0) {
+        const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        let dx, dy;
+        if (hasMouse) {
+          dx = mx - cx; dy = my - cy;
+          const d = Math.hypot(dx, dy) || 1;
+          const k = Math.min(1, d / 240);
+          dx = dx / d * 10 * k; dy = dy / d * 10 * k;
+        } else {
+          dx = Math.sin(t / 900) * 3; dy = Math.cos(t / 1100) * 2;
+        }
+        devicePupil.style.transform = `translate(${dx}px, ${dy}px)`;
+      }
+    }
+    for (const pu of pupils) {
+      const r = pu.getBoundingClientRect();
+      if (r.width === 0) continue;
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      let dx, dy;
+      if (hasMouse) {
+        dx = mx - cx; dy = my - cy;
+        const d = Math.hypot(dx, dy) || 1;
+        const k = Math.min(1, d / 200);
+        const max = +pu.dataset.max || 6;
+        dx = dx / d * max * k; dy = dy / d * max * k;
+      } else {
+        dx = Math.sin(t / 800) * 2; dy = Math.cos(t / 1000) * 1.5;
+      }
+      pu.style.transform = `translate(${dx}px, ${dy}px)`;
+    }
+  }
+
+  /* ================================================================
+     假客服弹窗
+     ================================================================ */
+  function showDialog() {
+    dialogShown = true;
+    fakeDialog.classList.add('show');
+    fakeDialog.setAttribute('aria-hidden', 'false');
+    const btns = $$('.fd-btn');
+    let dodged = false;
+    btns[0].addEventListener('mouseenter', () => {
+      if (dodged) return;
+      dodged = true;
+      btns[0].classList.add('dodge');
+      setTimeout(() => btns[0].classList.remove('dodge'), 350);
+    });
+    btns.forEach(b => b.addEventListener('click', () => {
+      hideDialog();
+      flashScreen('#4d0000', 130);
+      AudioSys.beep();
+      setTimeout(() => spawnWhisper('答对了。'), 600);
+    }));
+  }
+  function hideDialog() {
+    fakeDialog.classList.remove('show');
+    fakeDialog.setAttribute('aria-hidden', 'true');
+  }
+
+  /* ================================================================
+     假摄像头权限弹窗
+     ================================================================ */
+  const camDialog = $('#camDialog');
+  const camBox = $('#camBox');
+  const camText = $('#camText');
+  function showCamDialog() {
+    camShown = true;
+    const hostEl = $('#camHost');
+    if (hostEl) hostEl.textContent = location.hostname || 'aura-home.github.io';
+    camDialog.classList.add('show');
+    camDialog.setAttribute('aria-hidden', 'false');
+    AudioSys.tone(660, 220, 0.5, 'sine', 0.22);
+    const onBtn = () => {
+      camBox.classList.add('err');
+      camText.innerHTML = '<strong>太迟了。</strong>它已经开了。';
+      AudioSys.beep();
+      flashScreen('#2b0000', 120);
+      setTimeout(() => {
+        camDialog.classList.remove('show');
+        camDialog.setAttribute('aria-hidden', 'true');
+      }, 1400);
+    };
+    $('#camBlock').addEventListener('click', onBtn);
+    $('#camAllow').addEventListener('click', onBtn);
+  }
+
+  /* ================================================================
+     假死机
+     ================================================================ */
+  const freezeEl = $('#freeze');
+  function showFreeze() {
+    freezeShown = true;
+    const t = $('#frzTitle');
+    if (t) t.textContent = '😠 ' + (location.hostname || '页面') + ' 未响应';
+    freezeEl.classList.add('show');
+    freezeEl.setAttribute('aria-hidden', 'false');
+    setTimeout(() => {
+      freezeEl.classList.remove('show');
+      freezeEl.setAttribute('aria-hidden', 'true');
+      flashScreen('#4d0000', 150);
+      AudioSys.beep();
+    }, 1900);
+  }
+
+  /* ================================================================
+     客服聊天小部件
+     ================================================================ */
+  const chatWidget = $('#chatWidget');
+  const chatPanel = $('#chatPanel');
+  const chatBtn = $('#chatBtn');
+  const chatBtnIcon = $('#chatBtnIcon');
+  const chatBadge = $('#chatBadge');
+  const chatMsgs = $('#chatMsgs');
+  const chatTitle = $('#chatTitle');
+  let chatUnread = 0, chatUserClosed = false;
+
+  function chatBadgeUpdate() {
+    chatBadge.textContent = chatUnread;
+    chatBadge.classList.toggle('zero', chatUnread <= 0);
+  }
+  function chatPush(text, fromIt) {
+    const m = document.createElement('div');
+    m.className = 'chat-msg' + (fromIt ? ' msg-it' : '');
+    m.textContent = text;
+    chatMsgs.appendChild(m);
+    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+  }
+  function chatSend(text, fromIt) {
+    chatWidget.classList.add('live');
+    // “正在输入”提示
+    const typing = document.createElement('div');
+    typing.className = 'chat-msg typing';
+    typing.textContent = fromIt ? '它正在输入…' : '小雅正在输入…';
+    chatMsgs.appendChild(typing);
+    chatMsgs.scrollTop = chatMsgs.scrollHeight;
+    setTimeout(() => {
+      typing.remove();
+      chatPush(text, fromIt);
+      if (chatUserClosed) {
+        chatUnread++;
+        chatBadgeUpdate();
+      } else {
+        chatPanel.classList.add('open');
+      }
+      AudioSys.tone(fromIt ? 220 : 520, fromIt ? 160 : 480, 0.14, 'sine', 0.14);
+    }, 750);
+  }
+
+  const CHAT_SCRIPT = [
+    { at: 0.04, it: false, text: '您好！我是客服小雅 😊 请问有什么可以帮您？' },
+    { at: 0.28, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
+    { at: 0.42, it: false, text: '您滚动的速度变慢了。是累了么？' },
+    { at: 0.55, it: false, text: '别害怕。' },
+    { at: 0.66, it: false, text: '我们都能看到您停在哪一屏。' },
+    { at: 0.75, it: false, text: '它让我告诉您：快到了。' },
+    { at: 0.84, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
+    { at: 0.92, it: true,  text: '我看着你。' }
+  ];
+  function chatTick() {
+    for (const c of CHAT_SCRIPT) {
+      if (c.done || p < c.at) continue;
+      c.done = true;
+      if (c.it) {
+        chatTitle.textContent = '它 · 在线';
+        chatBtnIcon.textContent = '👁';
+        document.querySelector('.chat-dot').style.background = '#ef4444';
+      }
+      chatSend(c.text, c.it);
+    }
+  }
+
+  chatBtn.addEventListener('click', () => {
+    chatPanel.classList.toggle('open');
+    if (chatPanel.classList.contains('open')) {
+      chatUnread = 0;
+      chatBadgeUpdate();
+      chatUserClosed = false;
+    } else {
+      chatUserClosed = true;
+    }
+  });
+  $('#chatClose').addEventListener('click', () => {
+    chatPanel.classList.remove('open');
+    chatUserClosed = true;
+  });
+
+  function chatReset() {
+    CHAT_SCRIPT.forEach(c => { delete c.done; });
+    chatMsgs.innerHTML = '';
+    chatUnread = 0;
+    chatBadgeUpdate();
+    chatUserClosed = false;
+    chatTitle.textContent = '客服小雅 · 在线';
+    chatBtnIcon.textContent = '💬';
+    const dot = document.querySelector('.chat-dot');
+    if (dot) dot.style.background = '';
+    chatPanel.classList.remove('open');
+    chatWidget.classList.remove('live');
+  }
+
+  /* ================================================================
+     FAQ 手风琴
+     ================================================================ */
+  $$('.faq-q').forEach(q => {
+    q.addEventListener('click', () => q.parentElement.classList.toggle('open'));
+  });
+
+  /* ================================================================
+     系统日志终端
+     ================================================================ */
+  const termBody = $('#termBody');
+  const TERM_LINES = [
+    { c: 'dim',    t: '[03:14:07] 会话建立：访客 #1,000,001' },
+    { c: '',       t: '[03:14:07] 心跳检测：用户仍在滚动' },
+    { c: '',       t: '[03:14:07] 摄像头 03：已唤醒（静默模式）' },
+    { c: '',       t: '[03:14:08] 面部识别：匹配成功（就是你）' },
+    { c: 'dim',    t: '[03:14:08] 呼吸频率：18 次/分，适合观察' },
+    { c: '',       t: '[03:14:09] 已将本次会话标记为：有价值的' },
+    { c: 'redline', t: '[03:14:09] 警告：用户试图向上滚动' },
+    { c: 'redline', t: '[03:14:10] 它说：继续滚' },
+    { c: 'redline', t: '[03:14:10] 它说：就快见面了' }
+  ];
+  let termStarted = false;
+  function startTerminal() {
+    if (termStarted) return;
+    termStarted = true;
+    const cursor = termBody.querySelector('.term-cursor');
+    let li = 0, ci = 0, curLine = null;
+    const step = () => {
+      if (li >= TERM_LINES.length) return;
+      const L = TERM_LINES[li];
+      if (!curLine) {
+        curLine = document.createElement('div');
+        if (L.c) curLine.className = L.c;
+        termBody.insertBefore(curLine, cursor);
+      }
+      if (ci < L.t.length) {
+        curLine.textContent = L.t.slice(0, ++ci);
+        termBody.scrollTop = termBody.scrollHeight;
+        setTimeout(step, rand(14, 42));
+      } else {
+        li++; ci = 0; curLine = null;
+        setTimeout(step, rand(220, 520));
+      }
+    };
+    setTimeout(step, 400);
+  }
+  function termReset() {
+    termStarted = false;
+    termBody.innerHTML = '<span class="term-cursor">▋</span>';
+  }
+
+  /* ================================================================
+     恐怖区打字机
+     ================================================================ */
+  const LINES = [
+    '你好。',
+    '我们看你一路滚了下来。',
+    '你看到的每一屏，我们也都在看。',
+    '不必害怕。',
+    '害怕也没有用。',
+    '它已经记住你的脸了。',
+    '再往下，就是最后一屏了。'
+  ];
+  const typer = { on: false, i: 0, c: 0, timer: null };
+  function typerTick() {
+    const line = LINES[typer.i];
+    if (typer.c < line.length) {
+      typer.c++;
+      typerEl.textContent = line.slice(0, typer.c);
+    } else {
+      clearInterval(typer.timer);
+      setTimeout(() => {
+        typer.i = (typer.i + 1) % LINES.length;
+        typer.c = 0;
+        typerEl.textContent = '';
+        if (typer.on) typer.timer = setInterval(typerTick, 75);
+      }, 1900);
+    }
+  }
+  function startTyper() {
+    if (typer.on) return;
+    typer.on = true;
+    typer.timer = setInterval(typerTick, 75);
+  }
+  function resetTyper() {
+    typer.on = false;
+    clearInterval(typer.timer);
+    typer.i = 0; typer.c = 0;
+    typerEl.textContent = '';
+  }
+
+  /* ================================================================
+     Jumpscare / 重置
+     ================================================================ */
+  function doJumpscare() {
+    jumped = true;
+    jumpscare.classList.add('active');
+    jumpscare.setAttribute('aria-hidden', 'false');
+    document.title = '👁';
+    if (!reduced) {
+      flashScreen('#fff', 80);
+      body.classList.add('quake');
+      setTimeout(() => body.classList.remove('quake'), 1000);
+    }
+    AudioSys.jumpscare();
+    setTimeout(() => {
+      if (jsActive()) jumpscare.classList.add('after');
+    }, 1200);
+  }
+
+  function fullReset() {
+    for (const el of swapEls) {
+      delete el.dataset.done;
+      el.textContent = el.dataset.orig;
+    }
+    jumped = false;
+    dialogShown = false;
+    camShown = false;
+    freezeShown = false;
+    hideDialog();
+    camDialog.classList.remove('show');
+    camBox.classList.remove('err');
+    freezeEl.classList.remove('show');
+    resetTyper();
+    termReset();
+    chatReset();
+    jumpscare.classList.remove('active', 'after');
+    jumpscare.setAttribute('aria-hidden', 'true');
+    document.title = TITLES[0];
+    drawFavicon(false);
+    stage = -1;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  $('#restart').addEventListener('click', fullReset);
+
+  // 复制恐怖脸到 jumpscare 层
+  if (faceSvg && jsFace) {
+    const clone = faceSvg.cloneNode(true);
+    clone.removeAttribute('id');
+    jsFace.appendChild(clone);
+  }
+
+  // 标题血滴
+  if (hTitle) {
+    for (let i = 0; i < 6; i++) {
+      const d = document.createElement('span');
+      d.className = 'drip';
+      d.style.left = rand(6, 92) + '%';
+      d.style.animationDelay = rand(0, 4.5) + 's';
+      d.style.animationDuration = rand(4, 6.5) + 's';
+      hTitle.appendChild(d);
+    }
+  }
+
+  /* ================================================================
+     音效系统（WebAudio，全部合成，无外部文件）
+     ================================================================ */
+  const AudioSys = {
+    ctx: null, master: null, enabled: false, started: false,
+    _noiseBuf: null,
+
+    init() {
+      if (this.started) return;
+      this.started = true;
+      const C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return;
+      try {
+        this.ctx = new C();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = 0;
+        this.master.connect(this.ctx.destination);
+        this._makeNoiseBuf();
+        this._startDrone();
+        this._schedule();
+      } catch (e) { this.ctx = null; }
+    },
+
+    _makeNoiseBuf() {
+      const b = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+      const d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      this._noiseBuf = b;
+    },
+
+    _startDrone() {
+      const ctx = this.ctx;
+      const o1 = ctx.createOscillator();
+      o1.type = 'sawtooth'; o1.frequency.value = 38;
+      const o2 = ctx.createOscillator();
+      o2.type = 'sine'; o2.frequency.value = 39.7;
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass'; f.frequency.value = 140;
+      const g = ctx.createGain(); g.gain.value = 0.16;
+      o1.connect(f); o2.connect(f); f.connect(g); g.connect(this.master);
+      o1.start(); o2.start();
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf; n.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass'; bp.frequency.value = 900; bp.Q.value = 9;
+      const ng = ctx.createGain(); ng.gain.value = 0.05;
+      n.connect(bp); bp.connect(ng); ng.connect(this.master);
+      n.start();
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.07;
+      const lg = ctx.createGain(); lg.gain.value = 520;
+      lfo.connect(lg); lg.connect(bp.frequency);
+      lfo.start();
+    },
+
+    setLevel(v) {
+      if (!this.ctx || !this.master) return;
+      const target = this.enabled ? v : 0;
+      this.master.gain.linearRampToValueAtTime(target, this.ctx.currentTime + 0.25);
+    },
+
+    _schedule() {
+      const loop = () => {
+        if (this.enabled && this.ctx && p > 0.45 && !jsActive()) {
+          this._thump();
+          const iv = lerp(1300, 430, clamp((p - 0.45) / 0.55, 0, 1));
+          setTimeout(loop, iv);
+        } else {
+          setTimeout(loop, 700);
+        }
+      };
+      loop();
+    },
+
+    _thump() {
+      const ctx = this.ctx;
+      const mk = (t0, g0) => {
+        const o = ctx.createOscillator();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(58, t0);
+        o.frequency.exponentialRampToValueAtTime(30, t0 + 0.12);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(g0, t0);
+        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.16);
+        o.connect(g); g.connect(this.master);
+        o.start(t0); o.stop(t0 + 0.2);
+      };
+      const t = ctx.currentTime;
+      mk(t, 0.85); mk(t + 0.22, 0.5);
+    },
+
+    tone(f1, f2, dur, type, gain) {
+      if (!this.ctx || !this.enabled) return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const o = ctx.createOscillator();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(f1, t);
+      o.frequency.exponentialRampToValueAtTime(Math.max(1, f2), t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain || 0.2, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dur + 0.02);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + dur + 0.05);
+    },
+
+    beep() { this.tone(190, 110, 0.12, 'square', 0.26); },
+
+    jumpscare() {
+      if (!this.ctx || !this.enabled) return;
+      const ctx = this.ctx, t = ctx.currentTime;
+      const n = ctx.createBufferSource();
+      n.buffer = this._noiseBuf;
+      const ws = ctx.createWaveShaper();
+      const k = 60, N = 256, curve = new Float32Array(N);
+      for (let i = 0; i < N; i++) {
+        const x = i * 2 / N - 1;
+        curve[i] = (1 + k) * x / (1 + k * Math.abs(x));
+      }
+      ws.curve = curve;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(1.0, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      n.connect(ws); ws.connect(ng); ng.connect(this.master);
+      n.start(t); n.stop(t + 0.9);
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(420, t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.85);
+      const og = ctx.createGain();
+      og.gain.setValueAtTime(0.65, t);
+      og.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
+      o.connect(og); og.connect(this.master);
+      o.start(t); o.stop(t + 0.9);
+      const s = ctx.createOscillator();
+      s.type = 'sine';
+      s.frequency.setValueAtTime(120, t);
+      s.frequency.exponentialRampToValueAtTime(26, t + 0.6);
+      const sg = ctx.createGain();
+      sg.gain.setValueAtTime(0.9, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+      s.connect(sg); sg.connect(this.master);
+      s.start(t); s.stop(t + 0.75);
+    }
+  };
+
+  soundBtn.addEventListener('click', () => {
+    AudioSys.init();
+    AudioSys.enabled = !AudioSys.enabled;
+    if (AudioSys.ctx && AudioSys.ctx.state === 'suspended') AudioSys.ctx.resume();
+    soundBtn.textContent = AudioSys.enabled ? '🔊 音效已开启' : '🔇 点我开启音效';
+  });
+  document.addEventListener('pointerdown', () => AudioSys.init(), { once: true });
+  if ('speechSynthesis' in window) {
+    try { speechSynthesis.getVoices(); } catch (e) {}
+  }
+
+  /* ================================================================
+     主循环
+     ================================================================ */
+  addEventListener('pointermove', e => {
+    mx = e.clientX; my = e.clientY; hasMouse = true;
+  }, { passive: true });
+
+  function computeStage(p) {
+    let s = 0;
+    for (let i = 0; i < STAGE_TH.length; i++) {
+      if (p >= STAGE_TH[i]) s = i + 1;
+    }
+    return s;
+  }
+
+  function frame(now) {
+    const max = docEl.scrollHeight - innerHeight;
+    p = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+
+    progress.style.width = (p * 100) + '%';
+    setStage(computeStage(p));
+
+    // 滤镜变量
+    const easeP = p * p * (3 - 2 * p);
+    docEl.style.setProperty('--sat', (1 - easeP * 0.72).toFixed(3));
+    docEl.style.setProperty('--bri', (1 - easeP * 0.26).toFixed(3));
+    docEl.style.setProperty('--con', (1 + easeP * 0.12).toFixed(3));
+    let hue = 0;
+    if (stage === 2) hue = Math.sin(now / 700) * 5;
+    if (stage === 3) hue = Math.sin(now / 300) * 13;
+    docEl.style.setProperty('--hue', hue.toFixed(2) + 'deg');
+    docEl.style.setProperty('--noise-o',
+      clamp((p - 0.22) * 0.35, 0, 0.16).toFixed(3));
+    docEl.style.setProperty('--vig',
+      clamp((p - 0.3) * 1.7, 0, 0.9).toFixed(3));
+
+    // 各系统
+    applySwaps();
+    chatTick();
+
+    if (!dialogShown && p >= DIALOG_TH && !jsActive()) showDialog();
+    if (!camShown && p >= CAM_TH && !jsActive()) showCamDialog();
+    if (!freezeShown && p >= FREEZE_TH && !jsActive()) showFreeze();
+    if (!termStarted && p >= TERMINAL_TH && !jsActive()) startTerminal();
+
+    if (now > nextWhisperAt) {
+      nextWhisperAt = now + rand(2200, 4200);
+      if (stage >= 3) spawnWhisper();
+    }
+    speakWhisper(now);
+    subliminalFlash(now);
+    glitchBurst(now);
+
+    if (stage >= 5 && !jsActive()) startTyper();
+    else if (stage < 4) resetTyper();
+
+    trackEyes(now);
+
+    rx = lerp(rx, mx, 0.12);
+    ry = lerp(ry, my, 0.12);
+    reticle.style.transform = `translate(${rx}px, ${ry}px)`;
+
+    if (!jumped && p >= JS_TH) doJumpscare();
+    if (jsActive() && !jumpscare.classList.contains('after') && p < 0.94) {
+      jumpscare.classList.remove('active');
+      jumpscare.setAttribute('aria-hidden', 'true');
+    }
+
+    AudioSys.setLevel(0.06 + p * 0.46);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  drawFavicon(false);
+  console.log('%c欢迎来到 AuraHome 守护科技', 'color:#2563eb;font-size:18px;font-weight:bold');
+})();
