@@ -1,5 +1,5 @@
 /* ================================================================
-   AuraHome —— 滚动腐败引擎 v2
+   AuraHome —— 滚动腐败引擎 v3（四场景恐怖区 · 无 emoji）
    ================================================================ */
 (() => {
   'use strict';
@@ -28,7 +28,17 @@
   const jsFace     = $('#jsFace');
   const typerEl    = $('#typer');
   const faceSvg    = $('#face');
-  const hTitle     = $('.h-title');
+  const hTitle     = $('#hTitle');
+  const distanceEl = $('#distance');
+  const distVal    = $('#distVal');
+
+  /* ---------- SVG 图标（无 emoji） ---------- */
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
+  const ICON_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+  const ICON_EYE  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
+  void SVGNS;
 
   /* ---------- 状态 ---------- */
   let p = 0;                 // 滚动进度 0..1
@@ -42,12 +52,12 @@
   let mx = innerWidth / 2, my = innerHeight * 0.4, hasMouse = false;
   let rx = mx, ry = my;      // 准星位置
 
-  const STAGE_TH = [0.07, 0.18, 0.34, 0.62, 0.80];
-  const JS_TH = 0.985;
-  const DIALOG_TH = 0.40;
-  const CAM_TH = 0.50;
-  const FREEZE_TH = 0.70;
-  const TERMINAL_TH = 0.86;
+  const STAGE_TH = [0.07, 0.15, 0.27, 0.50, 0.68];
+  const JS_TH = 0.995;
+  const DIALOG_TH = 0.32;
+  const CAM_TH = 0.42;
+  const FREEZE_TH = 0.57;
+  const TERMINAL_TH = 0.70;
 
   /* ---------- 闪烁字符集 ---------- */
   const GLITCH_CHARS = '▓▒░#@%&?!ΨЖ蠱𰻝𪚥龘';
@@ -377,7 +387,7 @@
   function showFreeze() {
     freezeShown = true;
     const t = $('#frzTitle');
-    if (t) t.textContent = '😠 ' + (location.hostname || '页面') + ' 未响应';
+    if (t) t.textContent = (location.hostname || '页面') + ' 未响应';
     freezeEl.classList.add('show');
     freezeEl.setAttribute('aria-hidden', 'false');
     setTimeout(() => {
@@ -398,6 +408,7 @@
   const chatBadge = $('#chatBadge');
   const chatMsgs = $('#chatMsgs');
   const chatTitle = $('#chatTitle');
+  const chatDot = $('#chatDot');
   let chatUnread = 0, chatUserClosed = false;
 
   function chatBadgeUpdate() {
@@ -413,7 +424,6 @@
   }
   function chatSend(text, fromIt) {
     chatWidget.classList.add('live');
-    // “正在输入”提示
     const typing = document.createElement('div');
     typing.className = 'chat-msg typing';
     typing.textContent = fromIt ? '它正在输入…' : '小雅正在输入…';
@@ -433,14 +443,14 @@
   }
 
   const CHAT_SCRIPT = [
-    { at: 0.04, it: false, text: '您好！我是客服小雅 😊 请问有什么可以帮您？' },
-    { at: 0.28, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
-    { at: 0.42, it: false, text: '您滚动的速度变慢了。是累了么？' },
-    { at: 0.55, it: false, text: '别害怕。' },
-    { at: 0.66, it: false, text: '我们都能看到您停在哪一屏。' },
-    { at: 0.75, it: false, text: '它让我告诉您：快到了。' },
-    { at: 0.84, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
-    { at: 0.92, it: true,  text: '我看着你。' }
+    { at: 0.05, it: false, text: '您好！我是客服小雅，请问有什么可以帮您？' },
+    { at: 0.22, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
+    { at: 0.35, it: false, text: '您滚动的速度变慢了。是累了么？' },
+    { at: 0.45, it: false, text: '别害怕。' },
+    { at: 0.55, it: false, text: '我们都能看到您停在哪一屏。' },
+    { at: 0.63, it: false, text: '它让我告诉您：快到了。' },
+    { at: 0.70, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
+    { at: 0.78, it: true,  text: '我看着你。' }
   ];
   function chatTick() {
     for (const c of CHAT_SCRIPT) {
@@ -448,8 +458,8 @@
       c.done = true;
       if (c.it) {
         chatTitle.textContent = '它 · 在线';
-        chatBtnIcon.textContent = '👁';
-        document.querySelector('.chat-dot').style.background = '#ef4444';
+        chatBtnIcon.innerHTML = ICON_EYE;
+        chatDot.style.background = '#ef4444';
       }
       chatSend(c.text, c.it);
     }
@@ -477,9 +487,8 @@
     chatBadgeUpdate();
     chatUserClosed = false;
     chatTitle.textContent = '客服小雅 · 在线';
-    chatBtnIcon.textContent = '💬';
-    const dot = document.querySelector('.chat-dot');
-    if (dot) dot.style.background = '';
+    chatBtnIcon.innerHTML = ICON_CHAT;
+    chatDot.style.background = '';
     chatPanel.classList.remove('open');
     chatWidget.classList.remove('live');
   }
@@ -537,16 +546,15 @@
   }
 
   /* ================================================================
-     恐怖区打字机
+     恐怖区入口打字机
      ================================================================ */
   const LINES = [
     '你好。',
     '我们看你一路滚了下来。',
     '你看到的每一屏，我们也都在看。',
-    '不必害怕。',
-    '害怕也没有用。',
-    '它已经记住你的脸了。',
-    '再往下，就是最后一屏了。'
+    '下面是长廊。',
+    '别管两旁的话。',
+    '它们只是想让你回头。'
   ];
   const typer = { on: false, i: 0, c: 0, timer: null };
   function typerTick() {
@@ -577,13 +585,31 @@
   }
 
   /* ================================================================
+     脸墙（被它记住的人）
+     ================================================================ */
+  const wallEl = $('#wall');
+  if (wallEl) {
+    for (let i = 0; i < 23; i++) {
+      const f = document.createElement('div');
+      f.className = 'w-face';
+      f.style.transform = 'rotate(' + rand(-8, 8).toFixed(1) + 'deg)';
+      f.innerHTML = '<div class="w-eye l"></div><div class="w-eye r"></div><div class="w-mouth"></div>';
+      wallEl.appendChild(f);
+    }
+    const slot = document.createElement('div');
+    slot.className = 'w-face w-empty';
+    slot.innerHTML = '<div class="w-q">?</div>';
+    wallEl.appendChild(slot);
+  }
+
+  /* ================================================================
      Jumpscare / 重置
      ================================================================ */
   function doJumpscare() {
     jumped = true;
     jumpscare.classList.add('active');
     jumpscare.setAttribute('aria-hidden', 'false');
-    document.title = '👁';
+    document.title = '它看见你了';
     if (!reduced) {
       flashScreen('#fff', 80);
       body.classList.add('quake');
@@ -613,6 +639,7 @@
     chatReset();
     jumpscare.classList.remove('active', 'after');
     jumpscare.setAttribute('aria-hidden', 'true');
+    distanceEl.classList.remove('on');
     document.title = TITLES[0];
     drawFavicon(false);
     stage = -1;
@@ -627,7 +654,7 @@
     jsFace.appendChild(clone);
   }
 
-  // 标题血滴
+  // 入口标题血滴
   if (hTitle) {
     for (let i = 0; i < 6; i++) {
       const d = document.createElement('span');
@@ -704,7 +731,7 @@
       const loop = () => {
         if (this.enabled && this.ctx && p > 0.45 && !jsActive()) {
           this._thump();
-          const iv = lerp(1300, 430, clamp((p - 0.45) / 0.55, 0, 1));
+          const iv = lerp(1300, 380, clamp((p - 0.45) / 0.55, 0, 1));
           setTimeout(loop, iv);
         } else {
           setTimeout(loop, 700);
@@ -788,7 +815,8 @@
     AudioSys.init();
     AudioSys.enabled = !AudioSys.enabled;
     if (AudioSys.ctx && AudioSys.ctx.state === 'suspended') AudioSys.ctx.resume();
-    soundBtn.textContent = AudioSys.enabled ? '🔊 音效已开启' : '🔇 点我开启音效';
+    soundBtn.innerHTML = (AudioSys.enabled ? ICON_ON : ICON_OFF) +
+      (AudioSys.enabled ? ' 音效已开启' : ' 点我开启音效');
   });
   document.addEventListener('pointerdown', () => AudioSys.init(), { once: true });
   if ('speechSynthesis' in window) {
@@ -850,6 +878,14 @@
 
     if (stage >= 5 && !jsActive()) startTyper();
     else if (stage < 4) resetTyper();
+
+    // 距离见面倒计时
+    if (stage >= 5 && !jumped) {
+      distanceEl.classList.add('on');
+      distVal.textContent = clamp(Math.round((JS_TH - p) / (JS_TH - 0.68) * 100), 0, 100);
+    } else {
+      distanceEl.classList.remove('on');
+    }
 
     trackEyes(now);
 
