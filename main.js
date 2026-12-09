@@ -1,5 +1,6 @@
 /* ================================================================
-   AuraHome —— 滚动腐败引擎 v3（四场景恐怖区 · 无 emoji）
+   AuraHome —— 滚动腐败引擎 v4
+   互动玩法：入侵演练 / 守护测试 / 产品配置器
    ================================================================ */
 (() => {
   'use strict';
@@ -31,14 +32,13 @@
   const hTitle     = $('#hTitle');
   const distanceEl = $('#distance');
   const distVal    = $('#distVal');
+  const toastEl    = $('#toast');
 
   /* ---------- SVG 图标（无 emoji） ---------- */
-  const SVGNS = 'http://www.w3.org/2000/svg';
   const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
   const ICON_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
   const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
   const ICON_EYE  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
-  void SVGNS;
 
   /* ---------- 状态 ---------- */
   let p = 0;                 // 滚动进度 0..1
@@ -52,16 +52,27 @@
   let mx = innerWidth / 2, my = innerHeight * 0.4, hasMouse = false;
   let rx = mx, ry = my;      // 准星位置
 
-  const STAGE_TH = [0.07, 0.15, 0.27, 0.50, 0.68];
+  const STAGE_TH = [0.08, 0.20, 0.36, 0.52, 0.68];
   const JS_TH = 0.995;
-  const DIALOG_TH = 0.32;
-  const CAM_TH = 0.42;
-  const FREEZE_TH = 0.57;
+  const DIALOG_TH = 0.40;
+  const CAM_TH = 0.50;
+  const FREEZE_TH = 0.62;
   const TERMINAL_TH = 0.70;
 
   /* ---------- 闪烁字符集 ---------- */
   const GLITCH_CHARS = '▓▒░#@%&?!ΨЖ蠱𰻝𪚥龘';
   const SCR = '▓▒░#@%&?!ΩΨ';
+
+  /* ================================================================
+     全局提示 toast
+     ================================================================ */
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+  }
 
   /* ================================================================
      文本替换（data-alt / data-at）
@@ -287,10 +298,10 @@
   }
 
   /* ================================================================
-     瞳孔追踪
+     瞳孔追踪（hero 设备 / 配置器 / 恐怖脸）
      ================================================================ */
   const devicePupil = $('#devicePupil');
-  const pupils = $$('.face .pupil');
+  const pupils = $$('.pupil').filter(pu => pu.id !== 'devicePupil');
   function trackEyes(t) {
     if (devicePupil) {
       const r = devicePupil.getBoundingClientRect();
@@ -325,6 +336,227 @@
       pu.style.transform = `translate(${dx}px, ${dy}px)`;
     }
   }
+
+  /* ================================================================
+     入侵演练（小游戏）
+     ================================================================ */
+  const gameArea    = $('#gameArea');
+  const gameDot     = $('#gameDot');
+  const gameStartBox = $('#gameStart');
+  const gameStartBtn = $('#gameStartBtn');
+  const gameResult  = $('#gameResult');
+  const gameRoundEl = $('#gameRound');
+  const gameScoreEl = $('#gameScore');
+  let G = null;   // 当前对局状态
+
+  function gPlace() {
+    if (!G || !G.playing) return;
+    gameDot.style.left = (12 + Math.random() * 76) + '%';
+    gameDot.style.top = (18 + Math.random() * 62) + '%';
+  }
+  function gHud() {
+    gameScoreEl.textContent = '得分 ' + G.score;
+    gameRoundEl.textContent = G.round <= 5 ? ('第 ' + G.round + ' / 5 轮') : '演练结束';
+  }
+  function gNext() {
+    if (!G || !G.playing) return;
+    clearInterval(G.iv);
+    if (G.round > 5) return gEnd();
+    gHud();
+    gameDot.classList.toggle('eye', G.round >= 4);   // 第 4 轮起目标变成眼睛
+    gPlace();
+    gameDot.classList.add('vis');
+    const iv = Math.max(1200, 3200 - G.round * 420); // 越往后移动越快
+    G.iv = setInterval(gPlace, iv);
+  }
+  function gEnd() {
+    clearInterval(G.iv);
+    gameDot.classList.remove('vis', 'eye');
+    const s = G.score;
+    const rating = 88 + s * 2;
+    let msg;
+    if (stage >= 5) {
+      msg = '演练结束。入侵者身份已确认——是你。';
+    } else if (stage >= 3) {
+      msg = '演练结束：命中 ' + s + '/5，反应评分 ' + rating + '。它也在看这场演练。它喜欢反应快的。';
+    } else {
+      msg = '演练结束：命中 ' + s + '/5，反应评分 ' + rating + '。反应不错，但真正的守护，还是交给 X1。';
+    }
+    gameResult.textContent = msg;
+    gameStartBox.classList.remove('hide');
+    gameStartBtn.textContent = '再来一次';
+    G.playing = false;
+  }
+  gameStartBtn.addEventListener('click', () => {
+    G = { playing: true, round: 1, score: 0, dodged: false, iv: null };
+    gameResult.textContent = '';
+    gameStartBox.classList.add('hide');
+    AudioSys.beep();
+    gNext();
+  });
+  gameDot.addEventListener('pointerdown', e => {
+    if (!G || !G.playing) return;
+    e.stopPropagation();
+    G.score++;
+    gHud();
+    clearInterval(G.iv);
+    gameDot.classList.remove('vis');
+    AudioSys.tone(760, 980, 0.09, 'square', 0.12);
+    G.round++;
+    setTimeout(gNext, 420);
+  });
+  // 第 5 轮：目标会闪避一次
+  gameArea.addEventListener('pointermove', e => {
+    if (!G || !G.playing || G.round !== 5 || G.dodged) return;
+    const dr = gameDot.getBoundingClientRect();
+    const cx = dr.left + dr.width / 2, cy = dr.top + dr.height / 2;
+    if (Math.hypot(e.clientX - cx, e.clientY - cy) < 55) {
+      G.dodged = true;
+      gPlace();
+      AudioSys.tone(880, 1400, 0.09, 'square', 0.12);
+      gameResult.textContent = '它躲开了。';
+      setTimeout(() => { if (G && G.playing) gameResult.textContent = ''; }, 1400);
+    }
+  });
+  function gameReset() {
+    if (G) clearInterval(G.iv);
+    G = null;
+    gameDot.classList.remove('vis', 'eye');
+    gameResult.textContent = '';
+    gameRoundEl.textContent = '待命';
+    gameScoreEl.textContent = '得分 0';
+    gameStartBox.classList.remove('hide');
+    gameStartBtn.textContent = '开始演练';
+  }
+
+  /* ================================================================
+     守护测试（问卷）
+     ================================================================ */
+  const quizAnswers = [null, null, null];
+  const quizSubmit = $('#quizSubmit');
+  const quizResult = $('#quizResult');
+  $$('.quiz-q').forEach((q, qi) => {
+    q.querySelectorAll('.quiz-opt').forEach(opt => {
+      opt.addEventListener('click', () => {
+        q.querySelectorAll('.quiz-opt').forEach(o => o.classList.remove('sel'));
+        opt.classList.add('sel');
+        quizAnswers[qi] = { v: +opt.dataset.v, t: opt.textContent };
+        quizSubmit.disabled = quizAnswers.some(a => a === null);
+      });
+    });
+  });
+  quizSubmit.addEventListener('click', () => {
+    if (quizAnswers.some(a => a === null)) return;
+    const score = quizAnswers.reduce((s, a) => s + a.v, 0);
+    let title, desc;
+    if (stage >= 3) {
+      title = '匹配结果：被观察';
+      desc = '你选了「' + quizAnswers[0].t + '」「' + quizAnswers[1].t + '」「' +
+             quizAnswers[2].t + '」。别担心选错——无论怎么选，结果都一样。你的答案已经同步给它了。';
+    } else if (score <= 2) {
+      title = '你适合【标准版】';
+      desc = '规律作息，家有同住。守护对你是锦上添花，但意外从不提前通知。';
+    } else if (score <= 4) {
+      title = '你适合【家庭守护版】';
+      desc = '你有些习惯值得被多看一眼。X1 会替你留意每一个夜晚。';
+    } else {
+      title = '你适合【专业版】';
+      desc = '晚睡、独居、黑暗。你比任何人都更需要一双不眨的眼睛。';
+    }
+    quizResult.innerHTML = '<h4></h4><p></p>';
+    quizResult.querySelector('h4').textContent = title;
+    quizResult.querySelector('p').textContent = desc;
+    quizResult.classList.add('show');
+    AudioSys.tone(520, 700, 0.16, 'sine', 0.14);
+  });
+  function quizReset() {
+    quizAnswers.fill(null);
+    $$('.quiz-opt').forEach(o => o.classList.remove('sel'));
+    quizSubmit.disabled = true;
+    quizResult.classList.remove('show');
+    quizResult.innerHTML = '';
+  }
+
+  /* ================================================================
+     产品配置器
+     ================================================================ */
+  const conf = { color: '#f5f5f4', name: '哑光白', qty: 1, price: 1299 };
+  const confDev = $('#confDev');
+  const qtyVal = $('#qtyVal');
+  const qtyHint = $('#qtyHint');
+  const confPrice = $('#confPrice');
+  const confColorName = $('#confColorName');
+  function confUpdate() {
+    qtyVal.textContent = conf.qty;
+    confPrice.textContent = '¥' + (conf.price * conf.qty).toLocaleString('zh-CN');
+  }
+  $$('.swatch').forEach(sw => {
+    sw.addEventListener('click', () => {
+      if (stage >= 3) {
+        // 黑化：任何颜色都变成它要的那个
+        $$('.swatch').forEach(s => s.classList.add('locked'));
+        conf.color = '#3a0a0a';
+        conf.name = '暗红';
+        confColorName.textContent = '这个颜色也很适合你的房间。';
+      } else {
+        $$('.swatch').forEach(s => s.classList.remove('sel', 'locked'));
+        sw.classList.add('sel');
+        conf.color = sw.dataset.color;
+        conf.name = sw.dataset.name;
+        confColorName.textContent = conf.name;
+      }
+      confDev.style.setProperty('--devc', conf.color);
+      confUpdate();
+      AudioSys.tone(600, 700, 0.08, 'sine', 0.1);
+    });
+  });
+  $('#qtyMinus').addEventListener('click', () => {
+    if (conf.qty <= 1) {
+      if (stage >= 4) {
+        qtyHint.textContent = '不能再少了。一个就够看着你了。';
+        AudioSys.beep();
+      } else {
+        qtyHint.textContent = '至少需要一台（每间房建议一台）';
+      }
+      return;
+    }
+    conf.qty--;
+    confUpdate();
+  });
+  $('#qtyPlus').addEventListener('click', () => {
+    if (conf.qty >= 9) return;
+    conf.qty++;
+    confUpdate();
+    if (stage >= 4 && conf.qty >= 3) qtyHint.textContent = '这么多眼睛，你确定吗？';
+  });
+  $$('input[name="plan"]').forEach(r => r.addEventListener('change', () => {
+    conf.price = +r.value;
+    confUpdate();
+  }));
+  $('#confAdd').addEventListener('click', () => {
+    if (stage >= 5) {
+      toast('下单成功。它已经在路上了。');
+      AudioSys.beep();
+    } else if (stage >= 4) {
+      toast('购物车里多了一双眼睛。');
+      AudioSys.beep();
+    } else {
+      toast('已加入购物车：X1（' + conf.name + '）× ' + conf.qty);
+    }
+  });
+  function confReset() {
+    conf.color = '#f5f5f4'; conf.name = '哑光白'; conf.qty = 1; conf.price = 1299;
+    $$('.swatch').forEach(s => {
+      s.classList.remove('locked');
+      s.classList.toggle('sel', s.dataset.name === '哑光白');
+    });
+    confDev.style.setProperty('--devc', conf.color);
+    confColorName.textContent = '哑光白';
+    qtyHint.textContent = '每间房建议一台';
+    $$('input[name="plan"]')[0].checked = true;
+    confUpdate();
+  }
+  confUpdate();
 
   /* ================================================================
      假客服弹窗
@@ -444,13 +676,13 @@
 
   const CHAT_SCRIPT = [
     { at: 0.05, it: false, text: '您好！我是客服小雅，请问有什么可以帮您？' },
-    { at: 0.22, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
-    { at: 0.35, it: false, text: '您滚动的速度变慢了。是累了么？' },
-    { at: 0.45, it: false, text: '别害怕。' },
-    { at: 0.55, it: false, text: '我们都能看到您停在哪一屏。' },
-    { at: 0.63, it: false, text: '它让我告诉您：快到了。' },
-    { at: 0.70, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
-    { at: 0.78, it: true,  text: '我看着你。' }
+    { at: 0.20, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
+    { at: 0.32, it: false, text: '您滚动的速度变慢了。是累了么？' },
+    { at: 0.42, it: false, text: '别害怕。' },
+    { at: 0.50, it: false, text: '我们都能看到您停在哪一屏。' },
+    { at: 0.58, it: false, text: '它让我告诉您：快到了。' },
+    { at: 0.66, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
+    { at: 0.76, it: true,  text: '我看着你。' }
   ];
   function chatTick() {
     for (const c of CHAT_SCRIPT) {
@@ -637,6 +869,10 @@
     resetTyper();
     termReset();
     chatReset();
+    gameReset();
+    quizReset();
+    confReset();
+    toastEl.classList.remove('show');
     jumpscare.classList.remove('active', 'after');
     jumpscare.setAttribute('aria-hidden', 'true');
     distanceEl.classList.remove('on');
@@ -882,7 +1118,7 @@
     // 距离见面倒计时
     if (stage >= 5 && !jumped) {
       distanceEl.classList.add('on');
-      distVal.textContent = clamp(Math.round((JS_TH - p) / (JS_TH - 0.68) * 100), 0, 100);
+      distVal.textContent = clamp(Math.round((JS_TH - p) / (JS_TH - STAGE_TH[4]) * 100), 0, 100);
     } else {
       distanceEl.classList.remove('on');
     }
