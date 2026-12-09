@@ -1743,6 +1743,313 @@ body.stage-4 .chat-msg, body.stage-5 .chat-msg {
 }
 
 /* ================================================================
+   v5：恐怖区五幕互动（推门 / 手电筒 / 别眨眼 / 脸墙 / 逃跑）
+   ================================================================ */
+
+/* ---------- 幕一：推门 ---------- */
+.door-riddle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  margin-top: 10px;
+  transition: opacity .8s;
+}
+.door-riddle.open { opacity: 0; pointer-events: none; }
+.door-msg {
+  font-size: 14px; letter-spacing: .12em;
+  color: #7a6454;
+  min-height: 22px;
+}
+.door-hold {
+  background: #170707;
+  border: 1.5px solid #5c2020;
+  color: #c8a898;
+  font-family: inherit;
+  font-size: 15px;
+  letter-spacing: .2em;
+  padding: 14px 34px;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background .3s, border-color .3s;
+}
+.door-hold:hover { border-color: #8b3030; color: #e8c8b8; }
+.door-hold.holding {
+  animation: doorShake .12s infinite;
+  background: #2a0a0a;
+  border-color: #8b3030;
+}
+@keyframes doorShake {
+  0%, 100% { transform: translateX(-2px) rotate(-.4deg); }
+  50% { transform: translateX(2px) rotate(.4deg); }
+}
+.door-track {
+  width: min(280px, 64vw);
+  height: 6px;
+  background: #1a0808;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.door-prog {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, #5c1010, #c8c0b0);
+  border-radius: 3px;
+}
+#doorHint { opacity: 0; transition: opacity 1.2s; }
+#doorHint.on { opacity: 1; }
+
+/* ---------- 幕二：手电筒长廊 ---------- */
+.h-corridor { background: #000; }
+.fl-ui {
+  position: absolute; top: 6%; left: 0; right: 0;
+  text-align: center; z-index: 6;
+  padding: 0 16px;
+}
+.fl-hint { font-size: 14px; line-height: 2.1; color: #8a7464; }
+.fl-status {
+  margin-top: 12px;
+  font: 700 12px/1 ui-monospace, "Courier New", monospace;
+  letter-spacing: .25em;
+  color: #a01818;
+  text-shadow: 0 0 10px rgba(200, 0, 0, .5);
+}
+.fl-text {
+  position: absolute; z-index: 2;
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: 15px;
+  color: #6e1414;
+  white-space: nowrap;
+}
+.fl-eyes { position: absolute; inset: 0; z-index: 3; }
+.fl-eye {
+  position: absolute;
+  width: 54px; height: 30px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .5s;
+  cursor: pointer;
+}
+.fl-eye.near { opacity: 1; pointer-events: auto; }
+.fe-ball {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f3ead8 0 24%, #7a1010 30% 52%, #000 62%);
+  box-shadow: 0 0 18px rgba(200, 180, 150, .28);
+  animation: feWatch 3.4s ease-in-out infinite;
+}
+@keyframes feWatch {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(.82); }
+  55% { transform: scaleY(1); }
+}
+.fl-exit {
+  position: absolute; z-index: 3;
+  left: 50%; top: 86%;
+  margin-left: -55px;
+  width: 110px; height: 150px;
+  border: 2px solid #5c2020;
+  border-radius: 60px 60px 8px 8px;
+  background: rgba(60, 8, 8, .22);
+  display: flex; align-items: flex-end; justify-content: center;
+  padding-bottom: 12px;
+  opacity: 0; pointer-events: none;
+  transition: opacity .5s, box-shadow .3s;
+  cursor: pointer;
+}
+.fl-exit.near { opacity: 1; pointer-events: auto; }
+.fl-exit:hover { box-shadow: 0 0 30px rgba(160, 0, 0, .5); }
+.fl-exit-label { color: #8b3030; font-size: 13px; letter-spacing: .3em; }
+.fl-overlay {
+  position: absolute; inset: 0; z-index: 5;
+  pointer-events: none;
+  background: radial-gradient(circle 200px at var(--fx, 50%) var(--fy, 62%),
+    rgba(0, 0, 0, 0) 0,
+    rgba(0, 0, 0, 0) 70px,
+    rgba(0, 0, 0, .9) 130px,
+    rgba(0, 0, 0, .985) 185px);
+  transition: opacity 1.4s;
+}
+.h-corridor.cleared .fl-overlay { opacity: 0; }
+.h-corridor.cleared .fl-eye { opacity: 1; }
+
+/* ---------- 幕三：别眨眼 ---------- */
+.h-stare { min-height: 110vh; padding: 100px 20px; gap: 26px; }
+.stare-title {
+  font-family: var(--serif);
+  font-size: 20px;
+  letter-spacing: .4em;
+  color: #8a6a5a;
+}
+.stare-eye {
+  position: relative;
+  width: min(300px, 72vw);
+  aspect-ratio: 2.2 / 1;
+  cursor: crosshair;
+}
+.se-ball {
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #0a0505 0 16%, #300b0b 32% 62%, #120806 78%);
+  box-shadow: 0 0 60px rgba(120, 0, 0, .25), inset 0 0 40px #000;
+  display: flex; align-items: center; justify-content: center;
+  overflow: hidden;
+  transition: box-shadow 1s;
+}
+.stare-eye .pupil {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #c8bfae 0 30%, #1a0d0d 62%);
+  box-shadow: 0 0 14px rgba(160, 120, 90, .35);
+}
+.stare-eye.passed .se-ball {
+  box-shadow: 0 0 100px rgba(170, 0, 0, .55), inset 0 0 40px #000;
+}
+.se-lid {
+  position: absolute;
+  left: -6%; width: 112%;
+  height: 46%;
+  background: #000;
+  z-index: 2;
+}
+.se-lid.t { top: -4%; border-radius: 0 0 50% 50%; animation: seBlinkT 5.2s infinite; }
+.se-lid.b { bottom: -4%; border-radius: 50% 50% 0 0; animation: seBlinkB 5.2s infinite; }
+@keyframes seBlinkT {
+  0%, 91%, 100% { transform: translateY(0); }
+  94% { transform: translateY(78%); }
+}
+@keyframes seBlinkB {
+  0%, 91%, 100% { transform: translateY(0); }
+  94% { transform: translateY(-78%); }
+}
+.stare-track {
+  width: min(300px, 72vw);
+  height: 6px;
+  background: #1a0808;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.stare-prog {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, #5c1010, #c02020);
+  border-radius: 3px;
+}
+.stare-msg {
+  min-height: 24px;
+  font-size: 14px;
+  letter-spacing: .1em;
+  color: #8a7464;
+}
+
+/* ---------- 幕四：会回应的脸墙 ---------- */
+.wall-sub { font-size: 13px; letter-spacing: .22em; color: #6e5a4a; }
+.w-face { cursor: pointer; }
+.w-face .w-eye, .w-face .w-mouth { opacity: .3; transition: opacity .5s, background .5s; }
+.w-face:hover .w-eye { opacity: .85; }
+.w-face.open .w-eye {
+  opacity: 1;
+  background: #7a1010;
+  box-shadow: 0 0 8px rgba(160, 0, 0, .85);
+}
+.w-face.open .w-mouth { opacity: 1; }
+.w-face.open {
+  border-color: #7a2020;
+  box-shadow: 0 0 14px rgba(140, 0, 0, .4);
+}
+.w-face.w-you {
+  border-style: solid;
+  border-color: #8b2020;
+  animation: emptyPulse 2.2s ease-in-out infinite;
+}
+
+/* ---------- 幕五：对话与逃跑 ---------- */
+.finale {
+  position: relative; z-index: 1;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 18px;
+  margin-top: 4px;
+}
+.finale-q {
+  font-family: var(--serif);
+  font-size: clamp(17px, 3vw, 22px);
+  letter-spacing: .1em;
+  color: #cfc4b4;
+  text-shadow: 0 0 14px rgba(160, 0, 0, .5);
+  min-height: 32px;
+  text-align: center;
+  transition: color .4s;
+}
+.finale-btns { display: flex; gap: 16px; }
+.finale-btns.hidden { display: none; }
+.fin-btn {
+  background: transparent;
+  border: 1px solid #5c2626;
+  color: #a88a7a;
+  font-family: inherit;
+  font-size: 15px;
+  padding: 12px 26px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color .25s, color .25s, box-shadow .25s;
+}
+.fin-btn:hover {
+  border-color: #8b3030;
+  color: #e0c0b0;
+  box-shadow: 0 0 18px rgba(140, 0, 0, .3);
+}
+.finale-run {
+  display: flex; flex-direction: column;
+  align-items: center; gap: 14px;
+}
+.finale-run.hidden { display: none; }
+.run-bar {
+  width: min(340px, 74vw);
+  height: 10px;
+  background: #1a0808;
+  border: 1px solid #3a1414;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.run-fill {
+  height: 100%; width: 0;
+  background: linear-gradient(90deg, #7a1010, #e03030);
+  transition: width .12s;
+}
+.run-btn {
+  background: #2a0808;
+  border: 1.5px solid #8b2020;
+  color: #e8b8b8;
+  font-family: inherit;
+  font-size: 19px; font-weight: 800;
+  letter-spacing: .4em; text-indent: .4em;
+  padding: 14px 46px;
+  border-radius: 12px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+.run-btn:active { transform: scale(.94); background: #3a0a0a; }
+.run-hint {
+  min-height: 20px;
+  font-size: 13px;
+  letter-spacing: .15em;
+  color: #a05050;
+}
+
+/* 扑脸动画 */
+.face.lunge { animation: lunge .55s cubic-bezier(.7, 0, 1, 1) forwards; }
+@keyframes lunge {
+  0% { transform: scale(1) translateY(0); }
+  100% { transform: scale(3.4) translateY(6vh); }
+}
+
+/* ---------- 触屏提示 ---------- */
+@media (hover: none) {
+  .fl-hint::after { content: "；用手指拖动光"; }
+  .stare-msg::after { content: "（触屏：按住它的眼睛）"; }
+}
+
+/* ================================================================
    v4：互动玩法板块（演练 / 测试 / 配置器 / 新闻 / 合作伙伴）
    ================================================================ */
 
