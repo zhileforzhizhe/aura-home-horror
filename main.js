@@ -29,6 +29,7 @@
   const fakeDialog = $('#fakeDialog');
   const jumpscare  = $('#jumpscare');
   const jsFace     = $('#jsFace');
+  const jsStats    = $('#jsStats');
   const typerEl    = $('#typer');
   const faceSvg    = $('#face');
   const hTitle     = $('#hTitle');
@@ -46,9 +47,14 @@
   let p = 0;                 // 滚动进度 0..1
   let stage = 0;             // 腐败阶段 0..5
   let jumped = false;        // jumpscare 是否已触发
+  let jsLocked = false;      // 结局锁定：触发后不再允许滚动撤销
   let dialogShown = false;   // 假客服弹窗是否已出现
   let camShown = false;      // 假摄像头弹窗是否已出现
   let freezeShown = false;   // 假死机是否已出现
+
+  // 结算统计
+  const t0 = performance.now();
+  let maxP = 0, runClicks = 0, wallOpens = 0;
   const jsActive = () => jumpscare.classList.contains('active');
 
   let mx = innerWidth / 2, my = innerHeight * 0.4, hasMouse = false;
@@ -738,6 +744,7 @@
   const WALL_WHISPERS = ['谢谢你看到我', '轮到你了', '别把我一个人留在这', '你来得太晚了', '我们等了很久', '它对我们很好——一开始'];
 
   function buildWall() {
+    wallOpens = 0;
     wallEl.innerHTML = '';
     for (let i = 0; i < 23; i++) {
       const f = document.createElement('div');
@@ -747,6 +754,7 @@
       f.addEventListener('click', () => {
         if (!f.classList.contains('open')) {
           f.classList.add('open');
+          wallOpens++;
           spawnWhisper(pick(WALL_WHISPERS));
           AudioSys.tone(160, 90, 0.25, 'sine', 0.18);
         } else {
@@ -804,6 +812,7 @@
   });
   runBtn.addEventListener('click', () => {
     if (jumped || lunging) return;
+    runClicks++;
     const gain = runProg < 0.6 ? 0.065 : runProg < 0.85 ? 0.035 : 0.02;
     runProg = clamp(runProg + gain, 0, 1);
     runFill.style.width = (runProg * 100) + '%';
@@ -1114,10 +1123,30 @@
   }
 
   /* ================================================================
-     Jumpscare / 重置
+     Jumpscare / 结局结算 / 重置
      ================================================================ */
+  function fmtDur(ms) {
+    const s = Math.floor(ms / 1000);
+    return s < 60 ? s + ' 秒' : Math.floor(s / 60) + ' 分 ' + (s % 60) + ' 秒';
+  }
+  function buildEndingStats() {
+    const rows = [
+      ['本次停留', fmtDur(performance.now() - t0)],
+      ['最大滚动深度', Math.round(maxP * 100) + '%'],
+      ['在黑暗中被注视', flPeeked + ' 次'],
+      ['「别眨眼」时移开视线', stareAnger + ' 次'],
+      ['被你唤醒的脸', wallOpens + ' / 23'],
+      ['逃跑时点击「跑」', runClicks + ' 次']
+    ];
+    jsStats.innerHTML = rows.map(r =>
+      '<div class="js-row"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>'
+    ).join('') + '<p class="js-note">以上信息已同步给它。它说：期待下次见面。</p>';
+  }
+
   function doJumpscare() {
     jumped = true;
+    jsLocked = true;   // 结局既定，任何滚动都不再撤销
+    buildEndingStats();
     jumpscare.classList.add('active');
     jumpscare.setAttribute('aria-hidden', 'false');
     document.title = '它看见你了';
@@ -1138,6 +1167,10 @@
       el.textContent = el.dataset.orig;
     }
     jumped = false;
+    jsLocked = false;
+    maxP = 0;
+    runClicks = 0;
+    jsStats.innerHTML = '';
     dialogShown = false;
     camShown = false;
     freezeShown = false;
@@ -1371,6 +1404,7 @@
 
     const max = docEl.scrollHeight - innerHeight;
     p = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
+    if (p > maxP) maxP = p;
 
     progress.style.width = (p * 100) + '%';
     setStage(computeStage(p));
@@ -1428,7 +1462,8 @@
     reticle.style.transform = `translate(${rx}px, ${ry}px)`;
 
     if (!jumped && p >= JS_TH) doJumpscare();
-    if (jsActive() && !jumpscare.classList.contains('after') && p < 0.94) {
+    // 结局锁定后不再允许“滚回去”撤销 jumpscare
+    if (!jsLocked && jsActive() && !jumpscare.classList.contains('after') && p < 0.94) {
       jumpscare.classList.remove('active');
       jumpscare.setAttribute('aria-hidden', 'true');
     }
