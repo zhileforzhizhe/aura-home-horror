@@ -1,6 +1,7 @@
 /* ================================================================
-   AuraHome —— 滚动腐败引擎 v4
-   互动玩法：入侵演练 / 守护测试 / 产品配置器
+   AuraHome —— 滚动腐败引擎 v5
+   恐怖区 = 五幕互动游戏：
+   推门 / 手电筒长廊 / 别眨眼 / 会回应的脸墙 / 对话与逃跑
    ================================================================ */
 (() => {
   'use strict';
@@ -15,6 +16,7 @@
   const body = document.body;
   const docEl = document.documentElement;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const isTouch = matchMedia('(hover: none)').matches;
 
   /* ---------- 元素 ---------- */
   const progress   = $('#progress');
@@ -50,14 +52,15 @@
   const jsActive = () => jumpscare.classList.contains('active');
 
   let mx = innerWidth / 2, my = innerHeight * 0.4, hasMouse = false;
+  let pointerDown = false;
   let rx = mx, ry = my;      // 准星位置
 
-  const STAGE_TH = [0.08, 0.20, 0.36, 0.52, 0.68];
+  const STAGE_TH = [0.07, 0.18, 0.31, 0.46, 0.60];
   const JS_TH = 0.995;
-  const DIALOG_TH = 0.40;
-  const CAM_TH = 0.50;
-  const FREEZE_TH = 0.62;
-  const TERMINAL_TH = 0.70;
+  const DIALOG_TH = 0.36;
+  const CAM_TH = 0.45;
+  const FREEZE_TH = 0.56;
+  const TERMINAL_TH = 0.63;
 
   /* ---------- 闪烁字符集 ---------- */
   const GLITCH_CHARS = '▓▒░#@%&?!ΨЖ蠱𰻝𪚥龘';
@@ -298,7 +301,7 @@
   }
 
   /* ================================================================
-     瞳孔追踪（hero 设备 / 配置器 / 恐怖脸）
+     瞳孔追踪（hero 设备 / 配置器 / 别眨眼 / 恐怖脸）
      ================================================================ */
   const devicePupil = $('#devicePupil');
   const pupils = $$('.pupil').filter(pu => pu.id !== 'devicePupil');
@@ -338,7 +341,7 @@
   }
 
   /* ================================================================
-     入侵演练（小游戏）
+     营销区 · 入侵演练（小游戏）
      ================================================================ */
   const gameArea    = $('#gameArea');
   const gameDot     = $('#gameDot');
@@ -430,7 +433,7 @@
   }
 
   /* ================================================================
-     守护测试（问卷）
+     营销区 · 守护测试（问卷）
      ================================================================ */
   const quizAnswers = [null, null, null];
   const quizSubmit = $('#quizSubmit');
@@ -478,7 +481,7 @@
   }
 
   /* ================================================================
-     产品配置器
+     营销区 · 产品配置器
      ================================================================ */
   const conf = { color: '#f5f5f4', name: '哑光白', qty: 1, price: 1299 };
   const confDev = $('#confDev');
@@ -557,6 +560,300 @@
     confUpdate();
   }
   confUpdate();
+
+  /* ================================================================
+     恐怖区幕一：推门
+     ================================================================ */
+  const doorRiddle = $('#doorRiddle');
+  const doorHold   = $('#doorHold');
+  const doorProgEl = $('#doorProg');
+  const doorMsgEl  = $('#doorMsg');
+  const doorHint   = $('#doorHint');
+  let doorProg = 0, doorHolding = false, doorDone = false;
+
+  doorHold.addEventListener('pointerdown', e => {
+    if (doorDone) return;
+    doorHolding = true;
+    doorHold.classList.add('holding');
+    try { doorHold.setPointerCapture(e.pointerId); } catch (err) {}
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev =>
+    doorHold.addEventListener(ev, () => {
+      doorHolding = false;
+      doorHold.classList.remove('holding');
+    }));
+
+  function doorTick(dt) {
+    if (doorDone) return;
+    if (doorHolding) {
+      doorProg = clamp(doorProg + dt / 2000, 0, 1);
+      // 它会抵住门
+      if (doorProg > 0.6 && doorProg < 0.9 && Math.random() < 0.02) {
+        doorProg = Math.max(0.5, doorProg - 0.1);
+        doorMsgEl.textContent = '它在抵住门。别松手。';
+        AudioSys.beep();
+      }
+    } else {
+      doorProg = clamp(doorProg - dt / 900, 0, 1);
+    }
+    doorProgEl.style.width = (doorProg * 100) + '%';
+    if (doorProg >= 1) {
+      doorDone = true;
+      doorHold.classList.remove('holding');
+      doorMsgEl.textContent = '开了。';
+      doorRiddle.classList.add('open');
+      doorHint.classList.add('on');
+      AudioSys.tone(180, 260, 0.4, 'sine', 0.22);
+      spawnWhisper('门是它给你开的。');
+      setTimeout(() => { doorRiddle.style.display = 'none'; }, 900);
+    }
+  }
+  function doorReset() {
+    doorProg = 0; doorHolding = false; doorDone = false;
+    doorRiddle.style.display = '';
+    doorRiddle.classList.remove('open');
+    doorHold.classList.remove('holding');
+    doorProgEl.style.width = '0%';
+    doorMsgEl.textContent = '门是关着的。它不会自己开。';
+    doorHint.classList.remove('on');
+  }
+
+  /* ================================================================
+     恐怖区幕二：手电筒长廊
+     ================================================================ */
+  const sceneFl   = $('#sceneFl');
+  const flExit    = $('#flExit');
+  const flStatus  = $('#flStatus');
+  const flEyesBox = $('#flEyes');
+  const flEyeEls = [];
+  let flPeeked = 0;
+
+  for (let i = 0; i < 4; i++) {
+    const eye = document.createElement('div');
+    eye.className = 'fl-eye';
+    eye.style.left = rand(8, 76) + '%';
+    eye.style.top = rand(12, 76) + '%';
+    eye.innerHTML = '<div class="fe-ball"></div>';
+    flEyesBox.appendChild(eye);
+    flEyeEls.push(eye);
+    eye.addEventListener('click', () => {
+      if (sceneFl.classList.contains('cleared')) return;
+      flashScreen('#4d0000', 110);
+      AudioSys.beep();
+      spawnWhisper(pick(['别碰它的眼睛', '你吵醒它了', '它在看']));
+      flPeeked++;
+      flStatus.textContent = '被注视 ' + flPeeked + ' 次 · 快找门';
+      eye.classList.remove('near');
+      eye.style.left = rand(8, 76) + '%';
+      eye.style.top = rand(12, 76) + '%';
+    });
+  }
+
+  function flLight(e) {
+    if (sceneFl.classList.contains('cleared')) return;
+    const r = sceneFl.getBoundingClientRect();
+    const x = e.clientX - r.left, y = e.clientY - r.top;
+    sceneFl.style.setProperty('--fx', x + 'px');
+    sceneFl.style.setProperty('--fy', y + 'px');
+    for (const eye of flEyeEls) {
+      const ex = eye.offsetLeft + eye.offsetWidth / 2;
+      const ey = eye.offsetTop + eye.offsetHeight / 2;
+      eye.classList.toggle('near', Math.hypot(x - ex, y - ey) < 175);
+    }
+    const dx = flExit.offsetLeft + flExit.offsetWidth / 2;
+    const dy = flExit.offsetTop + flExit.offsetHeight / 2;
+    flExit.classList.toggle('near', Math.hypot(x - dx, y - dy) < 210);
+  }
+  sceneFl.addEventListener('pointermove', flLight);
+  sceneFl.addEventListener('pointerdown', flLight);
+
+  flExit.addEventListener('click', () => {
+    if (sceneFl.classList.contains('cleared')) return;
+    sceneFl.classList.add('cleared');
+    flStatus.textContent = '找到了。但它也知道你看见了。';
+    AudioSys.tone(300, 500, 0.3, 'sine', 0.2);
+    spawnWhisper('门是它给你开的。');
+  });
+  function flReset() {
+    sceneFl.classList.remove('cleared');
+    flPeeked = 0;
+    flStatus.textContent = '找到门';
+    flExit.classList.remove('near');
+    for (const eye of flEyeEls) {
+      eye.classList.remove('near');
+      eye.style.left = rand(8, 76) + '%';
+      eye.style.top = rand(12, 76) + '%';
+    }
+  }
+
+  /* ================================================================
+     恐怖区幕三：别眨眼
+     ================================================================ */
+  const stareEye     = $('#stareEye');
+  const stareProgEl  = $('#stareProg');
+  const stareMsgEl   = $('#stareMsg');
+  let stareProg = 0, stareDone = false, stareAnger = 0, stareWasIn = false;
+
+  function stareTick(dt) {
+    if (stareDone) return;
+    const r = stareEye.getBoundingClientRect();
+    const pad = 30;
+    const inside = mx >= r.left - pad && mx <= r.right + pad &&
+                   my >= r.top - pad && my <= r.bottom + pad &&
+                   (!isTouch || pointerDown);
+    if (inside) {
+      stareProg = clamp(stareProg + dt / 4200, 0, 1);
+      stareWasIn = true;
+    } else {
+      if (stareWasIn && stareProg > 0.15) {
+        stareAnger++;
+        stareMsgEl.textContent = ['别移开。', '我说了，别移开。', '你在害怕吗？', '它就要看清你了。别动。'][Math.min(stareAnger - 1, 3)];
+        AudioSys.beep();
+      }
+      stareWasIn = false;
+      stareProg = clamp(stareProg - dt / 1200, 0, 1);
+    }
+    stareProgEl.style.width = (stareProg * 100) + '%';
+    if (stareProg >= 1) {
+      stareDone = true;
+      stareEye.classList.add('passed');
+      stareProgEl.style.width = '100%';
+      stareMsgEl.textContent = '很好。你很有耐心。它也是。';
+      AudioSys.tone(220, 330, 0.5, 'sine', 0.2);
+      spawnWhisper('通过。');
+    }
+  }
+  function stareReset() {
+    stareProg = 0; stareDone = false; stareAnger = 0; stareWasIn = false;
+    stareEye.classList.remove('passed');
+    stareProgEl.style.width = '0%';
+    stareMsgEl.textContent = '把光标放在它的眼睛上。别移开。';
+  }
+
+  /* ================================================================
+     恐怖区幕四：会回应的脸墙
+     ================================================================ */
+  const wallEl = $('#wall');
+  const wallCaption = $('#wallCaption');
+  const WALL_WHISPERS = ['谢谢你看到我', '轮到你了', '别把我一个人留在这', '你来得太晚了', '我们等了很久', '它对我们很好——一开始'];
+
+  function buildWall() {
+    wallEl.innerHTML = '';
+    for (let i = 0; i < 23; i++) {
+      const f = document.createElement('div');
+      f.className = 'w-face';
+      f.style.transform = 'rotate(' + rand(-8, 8).toFixed(1) + 'deg)';
+      f.innerHTML = '<div class="w-eye l"></div><div class="w-eye r"></div><div class="w-mouth"></div>';
+      f.addEventListener('click', () => {
+        if (!f.classList.contains('open')) {
+          f.classList.add('open');
+          spawnWhisper(pick(WALL_WHISPERS));
+          AudioSys.tone(160, 90, 0.25, 'sine', 0.18);
+        } else {
+          f.classList.remove('open');
+          AudioSys.tone(120, 70, 0.18, 'sine', 0.12);
+        }
+      });
+      wallEl.appendChild(f);
+    }
+    const slot = document.createElement('div');
+    slot.className = 'w-face w-empty';
+    slot.innerHTML = '<div class="w-q">?</div>';
+    slot.addEventListener('click', () => {
+      if (slot.classList.contains('w-you')) return;
+      slot.classList.add('w-you');
+      slot.innerHTML = '<div class="w-eye l"></div><div class="w-eye r"></div><div class="w-mouth"></div>';
+      wallCaption.innerHTML = '已经帮你留好了。<br>随时可以来。';
+      spawnWhisper('这是你的位置。');
+      flashScreen('#4d0000', 120);
+      AudioSys.beep();
+    });
+    wallEl.appendChild(slot);
+  }
+  buildWall();
+
+  /* ================================================================
+     恐怖区幕五：对话与逃跑
+     ================================================================ */
+  const finaleQ    = $('#finaleQ');
+  const finaleBtns = $('#finaleBtns');
+  const finaleRun  = $('#finaleRun');
+  const runFill    = $('#runFill');
+  const runBtn     = $('#runBtn');
+  const runHint    = $('#runHint');
+  let runProg = 0, runPushes = 0, runStarted = false, lunging = false;
+
+  function finaleShowRun() {
+    if (runStarted) return;
+    runStarted = true;
+    finaleRun.classList.remove('hidden');
+  }
+  $('#finLeave').addEventListener('click', () => {
+    finaleBtns.classList.add('hidden');
+    finaleQ.textContent = '门？';
+    setTimeout(() => { finaleQ.textContent = '你身后没有门。从来没有。'; }, 1100);
+    AudioSys.tone(240, 150, 0.4, 'sine', 0.18);
+    setTimeout(finaleShowRun, 2300);
+  });
+  $('#finSilent').addEventListener('click', () => {
+    finaleBtns.classList.add('hidden');
+    finaleQ.textContent = '……';
+    setTimeout(() => { finaleQ.textContent = '沉默也是个答案。它更喜欢沉默的。'; }, 1200);
+    AudioSys.tone(240, 150, 0.4, 'sine', 0.18);
+    setTimeout(finaleShowRun, 2600);
+  });
+  runBtn.addEventListener('click', () => {
+    if (jumped || lunging) return;
+    const gain = runProg < 0.6 ? 0.065 : runProg < 0.85 ? 0.035 : 0.02;
+    runProg = clamp(runProg + gain, 0, 1);
+    runFill.style.width = (runProg * 100) + '%';
+    if (runProg >= 0.97) {
+      if (runPushes < 2) {
+        // 它把你拽回来
+        runPushes++;
+        runProg = 0.62;
+        runFill.style.width = '62%';
+        runHint.textContent = runPushes === 1 ? '你跑不掉的。' : '它就贴在你身后。';
+        flashScreen('#4d0000', 130);
+        AudioSys.beep();
+        finaleQ.textContent = runPushes === 1 ? '你跑得挺快。' : '最后一次机会。';
+      } else {
+        lunging = true;
+        runHint.textContent = '晚了。';
+        finaleQ.textContent = '抓到你了。';
+        if (!reduced) {
+          faceSvg.classList.add('lunge');
+          body.classList.add('quake');
+          setTimeout(() => body.classList.remove('quake'), 700);
+        }
+        setTimeout(doJumpscare, 520);
+      }
+    } else if (runProg > 0.5 && Math.random() < 0.3) {
+      runHint.textContent = pick(['快！', '它在追你！', '别回头！', '快跑！！']);
+    }
+  });
+  function finaleReset() {
+    runProg = 0; runPushes = 0; runStarted = false; lunging = false;
+    finaleQ.textContent = '你为什么还在这里？';
+    finaleBtns.classList.remove('hidden');
+    finaleRun.classList.add('hidden');
+    runFill.style.width = '0%';
+    runHint.textContent = '快！连点「跑」！';
+    faceSvg.classList.remove('lunge');
+  }
+
+  /* ================================================================
+     场景激活（IntersectionObserver）
+     ================================================================ */
+  const scenes = { door: false, fl: false, stare: false, final: false };
+  const io = new IntersectionObserver(entries => {
+    for (const en of entries) scenes[en.target.dataset.scene] = en.isIntersecting;
+  }, { threshold: 0.2 });
+  [['sceneDoor', 'door'], ['sceneFl', 'fl'], ['sceneStare', 'stare'], ['sceneFinal', 'final']]
+    .forEach(([id, k]) => {
+      const el = document.getElementById(id);
+      if (el) { el.dataset.scene = k; io.observe(el); }
+    });
 
   /* ================================================================
      假客服弹窗
@@ -676,13 +973,13 @@
 
   const CHAT_SCRIPT = [
     { at: 0.05, it: false, text: '您好！我是客服小雅，请问有什么可以帮您？' },
-    { at: 0.20, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
-    { at: 0.32, it: false, text: '您滚动的速度变慢了。是累了么？' },
-    { at: 0.42, it: false, text: '别害怕。' },
-    { at: 0.50, it: false, text: '我们都能看到您停在哪一屏。' },
-    { at: 0.58, it: false, text: '它让我告诉您：快到了。' },
-    { at: 0.66, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
-    { at: 0.76, it: true,  text: '我看着你。' }
+    { at: 0.18, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
+    { at: 0.29, it: false, text: '您滚动的速度变慢了。是累了么？' },
+    { at: 0.38, it: false, text: '别害怕。' },
+    { at: 0.45, it: false, text: '我们都能看到您停在哪一屏。' },
+    { at: 0.52, it: false, text: '它让我告诉您：快到了。' },
+    { at: 0.59, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
+    { at: 0.68, it: true,  text: '我看着你。' }
   ];
   function chatTick() {
     for (const c of CHAT_SCRIPT) {
@@ -784,9 +1081,9 @@
     '你好。',
     '我们看你一路滚了下来。',
     '你看到的每一屏，我们也都在看。',
-    '下面是长廊。',
-    '别管两旁的话。',
-    '它们只是想让你回头。'
+    '门就在下面。',
+    '推开它。',
+    '别怕。我们都在等你。'
   ];
   const typer = { on: false, i: 0, c: 0, timer: null };
   function typerTick() {
@@ -814,24 +1111,6 @@
     clearInterval(typer.timer);
     typer.i = 0; typer.c = 0;
     typerEl.textContent = '';
-  }
-
-  /* ================================================================
-     脸墙（被它记住的人）
-     ================================================================ */
-  const wallEl = $('#wall');
-  if (wallEl) {
-    for (let i = 0; i < 23; i++) {
-      const f = document.createElement('div');
-      f.className = 'w-face';
-      f.style.transform = 'rotate(' + rand(-8, 8).toFixed(1) + 'deg)';
-      f.innerHTML = '<div class="w-eye l"></div><div class="w-eye r"></div><div class="w-mouth"></div>';
-      wallEl.appendChild(f);
-    }
-    const slot = document.createElement('div');
-    slot.className = 'w-face w-empty';
-    slot.innerHTML = '<div class="w-q">?</div>';
-    wallEl.appendChild(slot);
   }
 
   /* ================================================================
@@ -872,6 +1151,12 @@
     gameReset();
     quizReset();
     confReset();
+    doorReset();
+    flReset();
+    stareReset();
+    buildWall();
+    wallCaption.innerHTML = '墙上还差一个位置。<br>刚好，是你的形状。';
+    finaleReset();
     toastEl.classList.remove('show');
     jumpscare.classList.remove('active', 'after');
     jumpscare.setAttribute('aria-hidden', 'true');
@@ -965,9 +1250,9 @@
 
     _schedule() {
       const loop = () => {
-        if (this.enabled && this.ctx && p > 0.45 && !jsActive()) {
+        if (this.enabled && this.ctx && p > 0.42 && !jsActive()) {
           this._thump();
-          const iv = lerp(1300, 380, clamp((p - 0.45) / 0.55, 0, 1));
+          const iv = lerp(1300, 380, clamp((p - 0.42) / 0.58, 0, 1));
           setTimeout(loop, iv);
         } else {
           setTimeout(loop, 700);
@@ -1065,6 +1350,11 @@
   addEventListener('pointermove', e => {
     mx = e.clientX; my = e.clientY; hasMouse = true;
   }, { passive: true });
+  addEventListener('pointerdown', e => {
+    mx = e.clientX; my = e.clientY; hasMouse = true; pointerDown = true;
+  }, { passive: true });
+  addEventListener('pointerup', () => { pointerDown = false; }, { passive: true });
+  addEventListener('pointercancel', () => { pointerDown = false; }, { passive: true });
 
   function computeStage(p) {
     let s = 0;
@@ -1074,7 +1364,11 @@
     return s;
   }
 
+  let lastT = 0;
   function frame(now) {
+    const dt = Math.min(50, now - (lastT || now));
+    lastT = now;
+
     const max = docEl.scrollHeight - innerHeight;
     p = max > 0 ? clamp(scrollY / max, 0, 1) : 0;
 
@@ -1091,9 +1385,9 @@
     if (stage === 3) hue = Math.sin(now / 300) * 13;
     docEl.style.setProperty('--hue', hue.toFixed(2) + 'deg');
     docEl.style.setProperty('--noise-o',
-      clamp((p - 0.22) * 0.35, 0, 0.16).toFixed(3));
+      clamp((p - 0.20) * 0.35, 0, 0.16).toFixed(3));
     docEl.style.setProperty('--vig',
-      clamp((p - 0.3) * 1.7, 0, 0.9).toFixed(3));
+      clamp((p - 0.28) * 1.7, 0, 0.9).toFixed(3));
 
     // 各系统
     applySwaps();
@@ -1115,8 +1409,12 @@
     if (stage >= 5 && !jsActive()) startTyper();
     else if (stage < 4) resetTyper();
 
-    // 距离见面倒计时
-    if (stage >= 5 && !jumped) {
+    // 恐怖区五幕
+    if (scenes.door) doorTick(dt);
+    if (scenes.stare) stareTick(dt);
+
+    // 距离见面倒计时（逃跑开始后让位给游戏）
+    if (stage >= 5 && !jumped && !runStarted) {
       distanceEl.classList.add('on');
       distVal.textContent = clamp(Math.round((JS_TH - p) / (JS_TH - STAGE_TH[4]) * 100), 0, 100);
     } else {
