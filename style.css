@@ -1245,8 +1245,35 @@ body.stage-5 .rgb-text {
 .js-small {
   font-size: 14px;
   color: #6e675c;
-  margin-bottom: 40px;
+  margin-bottom: 26px;
   line-height: 2;
+}
+.js-stats {
+  margin: 0 auto 30px;
+  width: min(380px, 86vw);
+  border: 1px solid #3a1414;
+  border-radius: 12px;
+  background: rgba(10, 2, 2, .78);
+  padding: 16px 22px 12px;
+  text-align: left;
+  font: 13px/1.5 ui-monospace, "Courier New", monospace;
+  box-shadow: 0 0 30px rgba(80, 0, 0, .25) inset;
+}
+.js-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 7px 0;
+  color: #8a7464;
+  border-bottom: 1px dashed #241010;
+}
+.js-row b { color: #c8b8a8; font-weight: 700; }
+.js-note {
+  margin-top: 12px;
+  padding-bottom: 4px;
+  text-align: center;
+  color: #7a2020;
+  letter-spacing: .08em;
 }
 #restart {
   font-family: inherit;
