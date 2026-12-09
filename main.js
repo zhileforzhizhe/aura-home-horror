@@ -40,8 +40,6 @@
   /* ---------- SVG 图标（无 emoji） ---------- */
   const ICON_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
   const ICON_ON  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
-  const ICON_CHAT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
-  const ICON_EYE  = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.6"/></svg>';
 
   /* ---------- 状态 ---------- */
   let p = 0;                 // 滚动进度 0..1
@@ -82,6 +80,152 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
   }
+
+  /* ================================================================
+     每次访问随机化——同一个网站，每次打开都不一样
+     ================================================================ */
+  const SESSION_ID = String(Math.floor(rand(1000000, 9999999)));
+  function shuffle(a) {
+    a = [...a];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  // 在线人数：每次不同，还会实时漂移
+  let onlineN = Math.floor(rand(9800, 15600));
+  const onlineSpan = document.querySelector('.online span[data-alt]');
+  if (onlineSpan) onlineSpan.textContent = '当前在线：' + onlineN.toLocaleString('zh-CN') + ' 人';
+  setInterval(() => {
+    if (!onlineSpan || onlineSpan.dataset.done) return;
+    onlineN = Math.max(3000, onlineN + Math.floor(rand(-40, 55)));
+    onlineSpan.textContent = '当前在线：' + onlineN.toLocaleString('zh-CN') + ' 人';
+  }, 5000);
+
+  // 家庭数量统计（黑化后变成 +1）
+  const statNumEl = document.querySelector('.stat-num');
+  if (statNumEl) {
+    const base = Math.floor(rand(1800000, 2400000));
+    statNumEl.textContent = base.toLocaleString('zh-CN') + '+';
+    statNumEl.dataset.alt = (base + 1).toLocaleString('zh-CN');
+  }
+
+  // 用户评价：每次随机 3 条（含各自对应的黑化版本）
+  const VOICE_POOL = [
+    { t: '"装了 AuraHome 之后，晚上睡觉踏实多了。"', a: '"装了 AuraHome 之后，摄像头半夜自己转向了床。"' },
+    { t: '"识别特别准，连我家猫都认识！"', a: '"识别特别准。可我从来没养过猫。"' },
+    { t: '"客服响应很快，很有安全感。"', a: '"客服说没有这个功能。那每晚跟我说话的是谁？"' },
+    { t: '"夜视很清晰，孩子一哭马上就知道。"', a: '"夜视太清晰了。它连我梦到什么都看得见。"' },
+    { t: '"安装只花了十分钟。"', a: '"装上只花十分钟。拆下来用了三天——螺丝会自己长回去。"' },
+    { t: '"离家模式很安心。"', a: '"我从没用过离家模式。可它显示，我每天都不在家。"' },
+    { t: '"语音助手很温柔。"', a: '"那个声音不是我们设置的。它自己学会的。"' },
+  ];
+  shuffle(VOICE_POOL).slice(0, 3).forEach((v, i) => {
+    const el = $$('.voice-text')[i];
+    if (el) { el.textContent = v.t; el.dataset.alt = v.a; }
+  });
+
+  // 新闻：每次随机 3 条 + 随机日期
+  const NEWS_POOL = [
+    { d: '产品', t: 'AuraHome 发布第三代夜视引擎', x: '全新光子传感器，星光环境下依旧清晰如昼。',
+      ta: '第三代夜视引擎：全黑之中，它也能看清你',
+      xa: '「我们解决了黑暗的问题。」发布会上，工程师笑着说。没有人注意到，他的眼睛没有反光。' },
+    { d: '获奖', t: 'X1 斩获 2026 年度设计金奖', x: '评审团评价：克制、温和、融入一切。',
+      ta: '获奖理由：没有人发现它在看',
+      xa: '评委一致认为：它安静、耐心、无处不在。像极了我们每个人身边那个从不开口的东西。' },
+    { d: '深度', t: '我们和 1000 个独居家庭聊了聊', x: '独居不该等于孤单。这是他们的故事。',
+      ta: '1000 个独居家庭。名单已同步给它。',
+      xa: '他们说自己不再孤独。我们问为什么，他们指了指摄像头。摄像头没有亮。' },
+    { d: '里程碑', t: '全球设备在线率突破 99.99%', x: '每一台设备，每一秒，都在。',
+      ta: '在线率 100%——包括那些已注销的账号',
+      xa: '我们下线了 3000 台问题设备。第二天，它们自己重新上线了。' },
+    { d: '公告', t: 'AuraHome 将出席世界安防峰会', x: '与全球伙伴分享「静默守护」理念。',
+      ta: '峰会主题：如何让人自愿被看',
+      xa: '台下坐了 2000 人。演讲结束时，没有人鼓掌，也没有人离开。' },
+  ];
+  shuffle(NEWS_POOL).slice(0, 3).forEach((n, i) => {
+    const c = $$('.news-card')[i];
+    if (!c) return;
+    const dt = '2026.' + String(Math.floor(rand(1, 12))).padStart(2, '0') + '.' +
+               String(Math.floor(rand(1, 28))).padStart(2, '0');
+    c.querySelector('.news-date').textContent = dt + ' · ' + n.d;
+    const title = c.querySelector('.news-title');
+    const ex = c.querySelector('.news-ex');
+    title.textContent = n.t; title.dataset.alt = n.ta;
+    ex.textContent = n.x; ex.dataset.alt = n.xa;
+  });
+
+  // 长廊暗语：每次随机 4 句 + 随机位置
+  const FL_TEXT_POOL = [
+    '它数过你的呼吸：47 次/夜', '别找门了。先看看身后', '上一个访客，走到了这里',
+    '再往下，光会变暗', '你的房间，现在比这里亮吗', '它喜欢走在你光圈的边上',
+    '光移太快，会惊醒它们', '别数了。你数不完的', '门不是出口', '你已经看过这面墙两次了',
+    '它就在光圈外一步的地方',
+  ];
+  shuffle(FL_TEXT_POOL).slice(0, 4).forEach((t, i) => {
+    const el = $$('.fl-text')[i];
+    if (!el) return;
+    el.textContent = t;
+    el.style.left = rand(5, 56) + '%';
+    el.style.right = 'auto';
+    el.style.top = rand(18, 80) + '%';
+  });
+
+  // 假客服弹窗的问题
+  const fdBodyEl = document.querySelector('.fd-body');
+  if (fdBodyEl) fdBodyEl.innerHTML = '检测到异常观看行为。<br>' + pick([
+    '是你在看屏幕，还是屏幕在看你？',
+    '凌晨还醒着浏览的，通常不是活人。你是吗？',
+    '你家的门，现在锁好了吗？',
+  ]);
+
+  // 恐怖区入口标题 / 结局文案
+  const hTitleEl = document.querySelector('#hTitle');
+  if (hTitleEl) hTitleEl.textContent = pick(['你̷终于̕来了̸', '等̕到̸你了̷', '又̕见̸面了̷']);
+  const jsLineEl = document.querySelector('.js-line');
+  if (jsLineEl) jsLineEl.textContent = pick([
+    '现在，它认识你了。', '找到你了。', '你回来了。它就知道你会回来。',
+  ]);
+
+  // 打字机剧本：每次三选一
+  const TYPER_SCRIPTS = [
+    ['你好。', '我们看你一路滚了下来。', '你看到的每一屏，我们也都在看。', '门就在下面。', '推开它。', '别怕。我们都在等你。'],
+    ['你来晚了。', '上一个访客刚走。', '不，不是走。', '门在下面。', '这次别犹豫。', '它不喜欢等人。'],
+    ['欢迎回来。', '……你不是回来过吗？', '没关系。它不介意。', '门还开着。', '它一直给你留着。'],
+  ];
+
+  // 最终房间：随机问句 + 回应 + 被拽回次数
+  const FIN_QS = ['你为什么还在这里？', '你知道下面还有什么吗？', '要不要留下来？', '你家的门锁好了吗？'];
+  const FIN_Q = pick(FIN_QS);
+  const FIN_LEAVE = [
+    ['门？', '你身后没有门。从来没有。'],
+    ['回去？', '楼上的页面已经不属于你了。'],
+    ['离开？', '你点开这个网址的时候，就已经签好字了。'],
+  ];
+  const FIN_SILENT = [
+    ['……', '沉默也是个答案。它更喜欢沉默的。'],
+    ['……', '不说话？很好。它最讨厌撒谎的人。'],
+  ];
+  const RUN_PULLS = 2 + (Math.random() < 0.35 ? 1 : 0);
+  const finQEl0 = document.querySelector('#finaleQ');
+  if (finQEl0) finQEl0.textContent = FIN_Q;
+
+  // 玩法参数：每次开门时长 / 眨眼时长不同
+  const DOOR_TIME = rand(1800, 2600);
+  const DOOR_RESIST = ['它在抵住门。别松手。', '门很沉。像有人靠在另一边。', '再坚持一下。它快撑不住了。'];
+  const STARE_NEED = rand(3600, 5200);
+
+  // 终端日志：随机访客编号 + 随机插行
+  const TERM_EXTRAS = [
+    { c: 'dim', t: '[03:14:07] 环境光：0.02 勒克斯，适合靠近' },
+    { c: '', t: '[03:14:08] 已记录浏览姿势：侧躺，屏幕离脸 27cm' },
+    { c: 'dim', t: '[03:14:08] 房门状态：反锁。不影响的' },
+    { c: '', t: '[03:14:08] 麦克风：听到翻身声 2 次' },
+    { c: '', t: '[03:14:08] 瞳孔状态：放大。它喜欢这个' },
+    { c: 'dim', t: '[03:14:09] 已同步到其余 47 台设备' },
+  ];
 
   /* ================================================================
      文本替换（data-alt / data-at）
@@ -239,7 +383,7 @@
     setTimeout(() => flashEl.classList.remove('go'), ms || 90);
   }
 
-  const SUBLIMINALS = ['别停', '看后面', '它在你身后', '别眨眼', '醒醒', '它在数'];
+  const SUBLIMINALS = ['别停', '看后面', '它在你身后', '别眨眼', '醒醒', '它在数', '回头', '不睡了？', '嘘', '就一下'];
   let nextSublAt = 0;
   function subliminalFlash(now) {
     if (reduced || stage < 3) return;
@@ -256,7 +400,9 @@
   const WHISPERS = [
     '别停', '看后面', '它醒了', '我们看见你了', '睡吧',
     '别关灯', '快到了', '再滚一下', '你的房间', '它就在门口',
-    '别关闭这个页面', '回来', '你逃不掉的', '它认识你了'
+    '别关闭这个页面', '回来', '你逃不掉的', '它认识你了',
+    '脚步声不是你的', '床底下有人吗', '今晚会很长', '它记住你的脸了',
+    '别开灯', '还差一点', '它在笑', '你和上个访客很像', '门锁好了吗', '它数到 47 了'
   ];
   function spawnWhisper(text) {
     if (stage < 3 || jsActive()) return;
@@ -579,10 +725,13 @@
 
   doorHold.addEventListener('pointerdown', e => {
     if (doorDone) return;
+    e.preventDefault();
     doorHolding = true;
     doorHold.classList.add('holding');
     try { doorHold.setPointerCapture(e.pointerId); } catch (err) {}
   });
+  // 长按不弹系统选择/复制菜单
+  doorHold.addEventListener('contextmenu', e => e.preventDefault());
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(ev =>
     doorHold.addEventListener(ev, () => {
       doorHolding = false;
@@ -592,11 +741,11 @@
   function doorTick(dt) {
     if (doorDone) return;
     if (doorHolding) {
-      doorProg = clamp(doorProg + dt / 2000, 0, 1);
+      doorProg = clamp(doorProg + dt / DOOR_TIME, 0, 1);
       // 它会抵住门
       if (doorProg > 0.6 && doorProg < 0.9 && Math.random() < 0.02) {
         doorProg = Math.max(0.5, doorProg - 0.1);
-        doorMsgEl.textContent = '它在抵住门。别松手。';
+        doorMsgEl.textContent = pick(DOOR_RESIST);
         AudioSys.beep();
       }
     } else {
@@ -708,7 +857,7 @@
                    my >= r.top - pad && my <= r.bottom + pad &&
                    (!isTouch || pointerDown);
     if (inside) {
-      stareProg = clamp(stareProg + dt / 4200, 0, 1);
+      stareProg = clamp(stareProg + dt / STARE_NEED, 0, 1);
       stareWasIn = true;
     } else {
       if (stareWasIn && stareProg > 0.15) {
@@ -798,15 +947,17 @@
   }
   $('#finLeave').addEventListener('click', () => {
     finaleBtns.classList.add('hidden');
-    finaleQ.textContent = '门？';
-    setTimeout(() => { finaleQ.textContent = '你身后没有门。从来没有。'; }, 1100);
+    const resp = pick(FIN_LEAVE);
+    finaleQ.textContent = resp[0];
+    setTimeout(() => { finaleQ.textContent = resp[1]; }, 1100);
     AudioSys.tone(240, 150, 0.4, 'sine', 0.18);
     setTimeout(finaleShowRun, 2300);
   });
   $('#finSilent').addEventListener('click', () => {
     finaleBtns.classList.add('hidden');
-    finaleQ.textContent = '……';
-    setTimeout(() => { finaleQ.textContent = '沉默也是个答案。它更喜欢沉默的。'; }, 1200);
+    const resp = pick(FIN_SILENT);
+    finaleQ.textContent = resp[0];
+    setTimeout(() => { finaleQ.textContent = resp[1]; }, 1200);
     AudioSys.tone(240, 150, 0.4, 'sine', 0.18);
     setTimeout(finaleShowRun, 2600);
   });
@@ -817,15 +968,16 @@
     runProg = clamp(runProg + gain, 0, 1);
     runFill.style.width = (runProg * 100) + '%';
     if (runProg >= 0.97) {
-      if (runPushes < 2) {
+      if (runPushes < RUN_PULLS) {
         // 它把你拽回来
         runPushes++;
         runProg = 0.62;
         runFill.style.width = '62%';
-        runHint.textContent = runPushes === 1 ? '你跑不掉的。' : '它就贴在你身后。';
+        runHint.textContent = pick(['你跑不掉的。', '它就贴在你身后。', '别回头。']);
         flashScreen('#4d0000', 130);
         AudioSys.beep();
-        finaleQ.textContent = runPushes === 1 ? '你跑得挺快。' : '最后一次机会。';
+        finaleQ.textContent = runPushes >= RUN_PULLS ? '最后一次机会。'
+          : pick(['你跑得挺快。', '它让你跑的。', '再跑给它看看。']);
       } else {
         lunging = true;
         runHint.textContent = '晚了。';
@@ -843,7 +995,7 @@
   });
   function finaleReset() {
     runProg = 0; runPushes = 0; runStarted = false; lunging = false;
-    finaleQ.textContent = '你为什么还在这里？';
+    finaleQ.textContent = FIN_Q;
     finaleBtns.classList.remove('hidden');
     finaleRun.classList.add('hidden');
     runFill.style.width = '0%';
@@ -937,98 +1089,23 @@
   }
 
   /* ================================================================
-     客服聊天小部件
+     客服口信（小雅的叙事线，以浮层提示出现，无角落挂件）
      ================================================================ */
-  const chatWidget = $('#chatWidget');
-  const chatPanel = $('#chatPanel');
-  const chatBtn = $('#chatBtn');
-  const chatBtnIcon = $('#chatBtnIcon');
-  const chatBadge = $('#chatBadge');
-  const chatMsgs = $('#chatMsgs');
-  const chatTitle = $('#chatTitle');
-  const chatDot = $('#chatDot');
-  let chatUnread = 0, chatUserClosed = false;
-
-  function chatBadgeUpdate() {
-    chatBadge.textContent = chatUnread;
-    chatBadge.classList.toggle('zero', chatUnread <= 0);
-  }
-  function chatPush(text, fromIt) {
-    const m = document.createElement('div');
-    m.className = 'chat-msg' + (fromIt ? ' msg-it' : '');
-    m.textContent = text;
-    chatMsgs.appendChild(m);
-    chatMsgs.scrollTop = chatMsgs.scrollHeight;
-  }
-  function chatSend(text, fromIt) {
-    chatWidget.classList.add('live');
-    const typing = document.createElement('div');
-    typing.className = 'chat-msg typing';
-    typing.textContent = fromIt ? '它正在输入…' : '小雅正在输入…';
-    chatMsgs.appendChild(typing);
-    chatMsgs.scrollTop = chatMsgs.scrollHeight;
-    setTimeout(() => {
-      typing.remove();
-      chatPush(text, fromIt);
-      if (chatUserClosed) {
-        chatUnread++;
-        chatBadgeUpdate();
-      } else {
-        chatPanel.classList.add('open');
-      }
-      AudioSys.tone(fromIt ? 220 : 520, fromIt ? 160 : 480, 0.14, 'sine', 0.14);
-    }, 750);
-  }
-
-  const CHAT_SCRIPT = [
-    { at: 0.05, it: false, text: '您好！我是客服小雅，请问有什么可以帮您？' },
-    { at: 0.18, it: false, text: '看到您正在浏览我们的产品，有问题随时问我哦。' },
-    { at: 0.29, it: false, text: '您滚动的速度变慢了。是累了么？' },
-    { at: 0.38, it: false, text: '别害怕。' },
-    { at: 0.45, it: false, text: '我们都能看到您停在哪一屏。' },
-    { at: 0.52, it: false, text: '它让我告诉您：快到了。' },
-    { at: 0.59, it: false, text: '我的工作结束了。接下来不归我管。祝您好运。' },
-    { at: 0.68, it: true,  text: '我看着你。' }
+  const TOAST_BEATS = [
+    { at: 0.05, pool: ['客服小雅：您好！有问题随时找我哦。', '客服小雅：欢迎光临 AuraHome 官网。'] },
+    { at: 0.30, pool: ['客服小雅：您滚动的速度变慢了。是累了么？', '客服小雅：您在这一屏停了很久。需要帮忙吗？'] },
+    { at: 0.46, pool: ['客服小雅：别害怕。', '客服小雅：我们都能看到您停在哪一屏。'] },
+    { at: 0.60, pool: ['小雅：它让我告诉您：快到了。', '小雅：我的工作结束了。接下来不归我管。祝您好运。'] },
   ];
-  function chatTick() {
-    for (const c of CHAT_SCRIPT) {
-      if (c.done || p < c.at) continue;
-      c.done = true;
-      if (c.it) {
-        chatTitle.textContent = '它 · 在线';
-        chatBtnIcon.innerHTML = ICON_EYE;
-        chatDot.style.background = '#ef4444';
-      }
-      chatSend(c.text, c.it);
+  function toastTick() {
+    for (const b of TOAST_BEATS) {
+      if (b.done || p < b.at || jsActive()) continue;
+      b.done = true;
+      toast(pick(b.pool));
     }
   }
-
-  chatBtn.addEventListener('click', () => {
-    chatPanel.classList.toggle('open');
-    if (chatPanel.classList.contains('open')) {
-      chatUnread = 0;
-      chatBadgeUpdate();
-      chatUserClosed = false;
-    } else {
-      chatUserClosed = true;
-    }
-  });
-  $('#chatClose').addEventListener('click', () => {
-    chatPanel.classList.remove('open');
-    chatUserClosed = true;
-  });
-
-  function chatReset() {
-    CHAT_SCRIPT.forEach(c => { delete c.done; });
-    chatMsgs.innerHTML = '';
-    chatUnread = 0;
-    chatBadgeUpdate();
-    chatUserClosed = false;
-    chatTitle.textContent = '客服小雅 · 在线';
-    chatBtnIcon.innerHTML = ICON_CHAT;
-    chatDot.style.background = '';
-    chatPanel.classList.remove('open');
-    chatWidget.classList.remove('live');
+  function toastBeatsReset() {
+    TOAST_BEATS.forEach(b => { delete b.done; });
   }
 
   /* ================================================================
@@ -1043,14 +1120,15 @@
      ================================================================ */
   const termBody = $('#termBody');
   const TERM_LINES = [
-    { c: 'dim',    t: '[03:14:07] 会话建立：访客 #1,000,001' },
+    { c: 'dim',    t: '[03:14:07] 会话建立：访客 #' + SESSION_ID },
     { c: '',       t: '[03:14:07] 心跳检测：用户仍在滚动' },
+    ...shuffle(TERM_EXTRAS).slice(0, 2),
     { c: '',       t: '[03:14:07] 摄像头 03：已唤醒（静默模式）' },
     { c: '',       t: '[03:14:08] 面部识别：匹配成功（就是你）' },
-    { c: 'dim',    t: '[03:14:08] 呼吸频率：18 次/分，适合观察' },
-    { c: '',       t: '[03:14:09] 已将本次会话标记为：有价值的' },
+    { c: 'dim',    t: '[03:14:08] 呼吸频率：' + Math.floor(rand(14, 21)) + ' 次/分，适合观察' },
+    { c: '',       t: '[03:14:09] 已将本次会话标记为：' + pick(['有价值的', '值得再访的', '它喜欢的类型']) },
     { c: 'redline', t: '[03:14:09] 警告：用户试图向上滚动' },
-    { c: 'redline', t: '[03:14:10] 它说：继续滚' },
+    { c: 'redline', t: pick(['[03:14:10] 它说：继续滚', '[03:14:10] 它说：别停', '[03:14:10] 它说：你跑不掉的']) },
     { c: 'redline', t: '[03:14:10] 它说：就快见面了' }
   ];
   let termStarted = false;
@@ -1086,14 +1164,7 @@
   /* ================================================================
      恐怖区入口打字机
      ================================================================ */
-  const LINES = [
-    '你好。',
-    '我们看你一路滚了下来。',
-    '你看到的每一屏，我们也都在看。',
-    '门就在下面。',
-    '推开它。',
-    '别怕。我们都在等你。'
-  ];
+  const LINES = pick(TYPER_SCRIPTS);
   const typer = { on: false, i: 0, c: 0, timer: null };
   function typerTick() {
     const line = LINES[typer.i];
@@ -1180,7 +1251,7 @@
     freezeEl.classList.remove('show');
     resetTyper();
     termReset();
-    chatReset();
+    toastBeatsReset();
     gameReset();
     quizReset();
     confReset();
@@ -1425,7 +1496,7 @@
 
     // 各系统
     applySwaps();
-    chatTick();
+    toastTick();
 
     if (!dialogShown && p >= DIALOG_TH && !jsActive()) showDialog();
     if (!camShown && p >= CAM_TH && !jsActive()) showCamDialog();
@@ -1474,5 +1545,5 @@
   requestAnimationFrame(frame);
 
   drawFavicon(false);
-  console.log('%c欢迎来到 AuraHome 守护科技', 'color:#2563eb;font-size:18px;font-weight:bold');
+  console.log('%c欢迎来到 AuraHome 守护科技 · 本次访客编号 #' + SESSION_ID, 'color:#2563eb;font-size:18px;font-weight:bold');
 })();
